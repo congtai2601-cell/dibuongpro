@@ -189,8 +189,17 @@
           <input id="search-input" type="text" placeholder="Tìm tên BN, phòng, chẩn đoán..."
             class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition">
         </div>
-        <div id="room-filter-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scroll">
-          <!-- Room pills injected by JS -->
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-[11px] text-slate-500">
+            <span class="font-semibold text-slate-600">Phòng tôi khám hôm nay <span class="font-normal text-slate-400">(chọn nhiều phòng)</span></span>
+          </div>
+          <div id="room-filter-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scroll">
+            <!-- Room pills injected by JS -->
+          </div>
+          <div id="my-rooms-summary" class="hidden items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-[11px] text-teal-900">
+            <span id="my-rooms-summary-text" class="font-semibold truncate"></span>
+            <button id="btn-clear-my-rooms" type="button" class="shrink-0 text-teal-700 hover:text-teal-950 font-bold underline">Tất cả</button>
+          </div>
         </div>
       </div>
 
@@ -1818,6 +1827,7 @@
       // Dán link Web App (/exec) vào đây hoặc dùng nút "Tải file HTML gắn sẵn link" trong mục Đồng bộ
       const DEFAULT_SYNC_URL = 'https://script.google.com/macros/s/AKfycbyHYF5z0gy5A1dWprUEnBl1jKH3ESmLXaWV2r1C7Z5RkORHM6LjspJ6v0d1xMztK46LJQ/exec';
       const SYNC_CONFIG_KEY = 'di_buong_pro_sync_cfg_v1';
+      const MY_ROOMS_KEY = 'di_buong_pro_my_rooms_v1';
       const GAS_SCRIPT_TEMPLATE = [
         '// Đi Buồng Pro — Google Apps Script v2 (1 Bệnh nhân = 1 Dòng, chống ghi đè 10 BS)',
         'var SHEET_NAME = "BenhNhan";',
@@ -1957,7 +1967,8 @@
       let state = {
         patients: [],
         selectedId: null,
-        selectedRoom: 'ALL',
+        selectedRooms: [],
+        filterDengueOnly: false,
         searchQuery: '',
         privacyMode: false,
         updatedAt: 0,
@@ -2023,6 +2034,26 @@
         } catch (e) {}
       }
 
+      function loadMyRoomsFilter() {
+        try {
+          const raw = localStorage.getItem(MY_ROOMS_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.selectedRooms)) state.selectedRooms = parsed.selectedRooms;
+            state.filterDengueOnly = Boolean(parsed.filterDengueOnly);
+          }
+        } catch (e) {}
+      }
+
+      function saveMyRoomsFilter() {
+        try {
+          localStorage.setItem(MY_ROOMS_KEY, JSON.stringify({
+            selectedRooms: state.selectedRooms,
+            filterDengueOnly: state.filterDengueOnly
+          }));
+        } catch (e) {}
+      }
+
       function saveSyncConfig() {
         try {
           localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify({
@@ -2036,6 +2067,7 @@
 
       function loadState() {
         loadSyncConfig();
+        loadMyRoomsFilter();
         try {
           const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY);
           if (raw) {
@@ -3510,17 +3542,16 @@
 
       function getFilteredPatients() {
         const q = state.searchQuery.trim().toLowerCase();
+        const selRooms = Array.isArray(state.selectedRooms) ? state.selectedRooms : [];
         return state.patients.filter((p) => {
-          if (state.selectedRoom === 'DENGUE') {
-            if (!p.isDengue) return false;
-          } else if (state.selectedRoom !== 'ALL' && p.room !== state.selectedRoom) {
-            return false;
-          }
+          if (state.filterDengueOnly && !p.isDengue) return false;
+          if (selRooms.length > 0 && !selRooms.includes(p.room)) return false;
           if (!q) return true;
           return (
             (p.name || '').toLowerCase().includes(q) ||
             (p.room || '').toLowerCase().includes(q) ||
-            (p.diagnosis || '').toLowerCase().includes(q)
+            (p.diagnosis || '').toLowerCase().includes(q) ||
+            (p.handoffNote || '').toLowerCase().includes(q)
           );
         }).sort((a, b) => (a.room || '').localeCompare(b.room || '', 'vi', { numeric: true }));
       }
@@ -3531,32 +3562,60 @@
           .sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
         const dengueCount = state.patients.filter((p) => p.isDengue).length;
 
-        if (state.selectedRoom !== 'ALL' && state.selectedRoom !== 'DENGUE' && !rooms.includes(state.selectedRoom)) {
-          state.selectedRoom = 'ALL';
+        // Clean up rooms that no longer exist
+        if (Array.isArray(state.selectedRooms)) {
+          const valid = state.selectedRooms.filter((r) => rooms.includes(r));
+          if (valid.length !== state.selectedRooms.length) {
+            state.selectedRooms = valid;
+            saveMyRoomsFilter();
+          }
+        } else {
+          state.selectedRooms = [];
         }
 
+        const isAllActive = state.selectedRooms.length === 0 && !state.filterDengueOnly;
         const pills = [
-          { value: 'ALL', label: `Tất cả (${state.patients.length})`, isDenguePill: false },
-          ...(dengueCount > 0 ? [{ value: 'DENGUE', label: `SXH (${dengueCount})`, isDenguePill: true }] : []),
+          { value: 'ALL', label: `Tất cả (${state.patients.length})`, kind: 'all' },
+          ...(dengueCount > 0 ? [{ value: 'DENGUE', label: `SXH (${dengueCount})`, kind: 'dengue' }] : []),
           ...rooms.map((r) => ({
             value: r,
             label: `${r} (${state.patients.filter((p) => p.room === r).length})`,
-            isDenguePill: false
+            kind: 'room'
           }))
         ];
 
         bar.innerHTML = pills.map((pill) => {
-          const active = state.selectedRoom === pill.value;
+          let active = false;
+          if (pill.kind === 'all') active = isAllActive;
+          else if (pill.kind === 'dengue') active = state.filterDengueOnly;
+          else active = state.selectedRooms.includes(pill.value);
+
           let cls = active
             ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
             : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
-          if (pill.isDenguePill) {
+          if (pill.kind === 'dengue') {
             cls = active
               ? 'bg-rose-600 text-white border-rose-600 shadow-xs'
               : 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100';
           }
-          return `<button type="button" data-room-filter="${escapeHtml(pill.value)}" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${cls}">${escapeHtml(pill.label)}</button>`;
+          const prefix = (pill.kind === 'room' && active) ? '✓ ' : '';
+          return `<button type="button" data-room-filter="${escapeHtml(pill.value)}" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${cls}">${prefix}${escapeHtml(pill.label)}</button>`;
         }).join('');
+
+        // Update "Phòng tôi khám hôm nay" compact summary bar
+        const summaryBox = document.getElementById('my-rooms-summary');
+        const summaryText = document.getElementById('my-rooms-summary-text');
+        if (summaryBox && summaryText) {
+          if (state.selectedRooms.length > 0) {
+            const matchedCount = state.patients.filter((p) => state.selectedRooms.includes(p.room) && (!state.filterDengueOnly || p.isDengue)).length;
+            summaryText.textContent = `🩺 Đang lọc ${state.selectedRooms.length} phòng: ${state.selectedRooms.join(', ')} (${matchedCount} BN)`;
+            summaryBox.classList.remove('hidden');
+            summaryBox.classList.add('flex');
+          } else {
+            summaryBox.classList.add('hidden');
+            summaryBox.classList.remove('flex');
+          }
+        }
       }
 
       function renderPatientList() {
@@ -3598,6 +3657,7 @@
                   <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(maskName(p.name))}</span>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
+                  ${p.handoffNote && p.handoffNote.trim() ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold" title="${escapeHtml(p.handoffNote)}">📌 Bàn giao</span>` : ''}
                   ${p.isDengue ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">SXH</span>' : ''}
                   <span class="w-2.5 h-2.5 rounded-full ${sevDot}"></span>
                 </div>
@@ -4699,6 +4759,22 @@
                 </div>
               </div>
               ${allergyBanner}
+              <!-- Ghi chú bàn giao nhanh cho BS khám sau -->
+              <div class="mt-3 p-2.5 sm:p-3 rounded-xl border ${patient.handoffNote && patient.handoffNote.trim() ? 'bg-amber-50/80 border-amber-200' : 'bg-slate-50/80 border-slate-200'}">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label for="input-handoff-note" class="text-[11px] font-bold ${patient.handoffNote && patient.handoffNote.trim() ? 'text-amber-900' : 'text-slate-600'} flex items-center gap-1.5">
+                    <i data-lucide="pin" class="w-3.5 h-3.5 ${patient.handoffNote && patient.handoffNote.trim() ? 'text-amber-600' : 'text-slate-400'}"></i>
+                    <span>Ghi chú bàn giao nhanh cho BS khám sau</span>
+                  </label>
+                  ${patient.handoffAt ? `<span class="text-[10px] font-medium text-amber-800/80">${patient.handoffBy ? `${escapeHtml(patient.handoffBy)} • ` : ''}${new Date(patient.handoffAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>` : ''}
+                </div>
+                <div class="flex items-start gap-2">
+                  <textarea id="input-handoff-note" rows="2" placeholder="VD: Chờ kết quả cấy máu chiều nay • Nếu hết sốt ≥48h + PLT >50 thì mai cho ra viện..."
+                    class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none">${escapeHtml(patient.handoffNote || '')}</textarea>
+                  <button id="btn-save-handoff-note" type="button"
+                    class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition shadow-xs">Lưu</button>
+                </div>
+              </div>
             </div>
 
             <!-- Dengue Mode Dedicated Panels -->
@@ -6168,7 +6244,30 @@
       document.getElementById('room-filter-bar').addEventListener('click', (e) => {
         const btn = e.target.closest('[data-room-filter]');
         if (!btn) return;
-        state.selectedRoom = btn.getAttribute('data-room-filter');
+        const val = btn.getAttribute('data-room-filter');
+        if (val === 'ALL') {
+          state.selectedRooms = [];
+          state.filterDengueOnly = false;
+        } else if (val === 'DENGUE') {
+          state.filterDengueOnly = !state.filterDengueOnly;
+        } else {
+          if (!Array.isArray(state.selectedRooms)) state.selectedRooms = [];
+          if (state.selectedRooms.includes(val)) {
+            state.selectedRooms = state.selectedRooms.filter((r) => r !== val);
+          } else {
+            state.selectedRooms = [...state.selectedRooms, val].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+          }
+        }
+        saveMyRoomsFilter();
+        renderRoomFilters();
+        renderPatientList();
+        if (window.lucide) window.lucide.createIcons();
+      });
+
+      document.getElementById('btn-clear-my-rooms').addEventListener('click', () => {
+        state.selectedRooms = [];
+        state.filterDengueOnly = false;
+        saveMyRoomsFilter();
         renderRoomFilters();
         renderPatientList();
         if (window.lucide) window.lucide.createIcons();
@@ -6260,6 +6359,22 @@
           saveState();
           renderPatientDetail();
           if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+
+        if (e.target.closest('#btn-save-handoff-note')) {
+          const ta = document.getElementById('input-handoff-note');
+          if (ta) {
+            const val = ta.value.trim();
+            patient.handoffNote = val;
+            patient.handoffBy = (syncConfig.doctorName || '').trim();
+            patient.handoffAt = val ? Date.now() : null;
+            saveState(false, patient.id);
+            renderPatientList();
+            renderPatientDetail();
+            if (window.lucide) window.lucide.createIcons();
+            showToast(val ? 'Đã lưu ghi chú bàn giao nhanh!' : 'Đã xóa ghi chú bàn giao', val ? 'success' : 'info');
+          }
           return;
         }
 
