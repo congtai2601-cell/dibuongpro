@@ -4844,37 +4844,22 @@
         };
         const fmtZ = (z) => `${z >= 0 ? '+' : ''}${z.toFixed(1)} SD`;
 
+        const isLongGeneralFever = feverInfo && feverInfo.illnessDay >= 5;
         const feverCard = feverInfo ? `
-          <div class="bg-white rounded-2xl border border-teal-200 shadow-sm p-3.5 sm:p-4 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2.5">
-                <div class="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
-                  <i data-lucide="thermometer" class="w-5 h-5"></i>
-                </div>
-                <div>
-                  <div class="text-xs sm:text-sm font-bold text-slate-900">
-                    Đếm ngày sốt: <span class="text-teal-700">${escapeHtml(feverInfo.stageFullLabel)}</span>
-                    <span class="font-normal text-slate-500 text-xs">(~${feverInfo.hoursElapsed} giờ từ lúc khởi phát sốt)</span>
-                  </div>
-                  <div class="text-[11px] text-slate-500">
-                    Bắt đầu sốt: <strong class="text-slate-700">${escapeHtml(feverInfo.onsetDisplayLabel)}</strong>
-                  </div>
-                </div>
+          <div class="bg-white rounded-2xl border ${isLongGeneralFever ? 'border-orange-300 bg-orange-50/40' : 'border-teal-200'} shadow-sm px-3.5 py-2 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <i data-lucide="thermometer" class="w-4 h-4 ${isLongGeneralFever ? 'text-orange-600' : 'text-teal-600'} shrink-0"></i>
+              <div class="flex items-center gap-1.5 min-w-0 text-xs">
+                <span class="font-bold ${isLongGeneralFever ? 'text-orange-700' : 'text-teal-700'} whitespace-nowrap">${escapeHtml(feverInfo.stageDayLabel)}</span>
+                <span class="text-slate-500 whitespace-nowrap">(${feverInfo.approxSign}${feverInfo.totalHours}h)</span>
+                <span class="hidden sm:inline text-slate-400">•</span>
+                <span class="hidden sm:inline text-[11px] text-slate-500 truncate">Từ ${escapeHtml(feverInfo.onsetFormatted)}</span>
               </div>
-              <button id="btn-edit-general-fever" type="button"
-                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition">
-                Sửa ngày sốt
-              </button>
             </div>
-            <div class="grid grid-cols-7 gap-1">
-              ${[1, 2, 3, 4, 5, 6, 7].map((n) => {
-                const isCurr = (n < 7 && feverInfo.illnessDay === n) || (n === 7 && feverInfo.illnessDay >= 7);
-                const cls = isCurr
-                  ? 'bg-teal-600 text-white border-teal-600 shadow-xs font-extrabold'
-                  : 'bg-slate-50 text-slate-500 border-slate-200';
-                return `<div class="text-center py-1 rounded-lg border text-[11px] ${cls}">N${n}${n === 7 ? '+' : ''}</div>`;
-              }).join('')}
-            </div>
+            <button id="btn-edit-general-fever" type="button"
+              class="px-2 py-1 rounded-lg text-[11px] font-semibold shrink-0 ${isLongGeneralFever ? 'bg-orange-100 text-orange-800 border border-orange-200 hover:bg-orange-200' : 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100'} transition">
+              Sửa
+            </button>
           </div>
         ` : `
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
