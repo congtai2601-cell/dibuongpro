@@ -272,14 +272,27 @@
             <input id="chk-include-admission-exam" type="checkbox" checked class="mt-0.5 rounded border-slate-300 text-teal-600 focus:ring-teal-500">
             <span id="admission-exam-preview-text"></span>
           </label>
+
+          <!-- Ask-Doctor-First for Unknown Labs inside Add Patient Modal -->
+          <div id="admission-unknown-labs-wrap" class="hidden p-2.5 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-[11px] font-bold text-amber-950">⚠️ Xét nghiệm chưa rõ — Bác sĩ chọn giữ lại hay bỏ qua:</div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-adm-unk-all" type="button" class="text-[10px] font-bold text-amber-800 underline hover:text-amber-950">Chọn hết</button>
+                <span class="text-amber-400">·</span>
+                <button id="btn-adm-unk-none" type="button" class="text-[10px] font-semibold text-slate-600 underline hover:text-slate-900">Bỏ hết</button>
+              </div>
+            </div>
+            <div id="admission-unknown-labs-list" class="space-y-1 max-h-28 overflow-y-auto custom-scroll"></div>
+          </div>
         </div>
 
         <!-- Name, Room & optional SBA (No Bed) -->
         <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
           <div class="col-span-2 sm:col-span-3">
             <label for="input-name" class="block text-xs font-semibold text-slate-700 mb-1">Tên bệnh nhân <span class="text-red-500">*</span></label>
-            <input id="input-name" type="text" required placeholder="VD: Trần Thảo Vy"
-              class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
+            <input id="input-name" type="text" required placeholder="VD: TRẦN THẢO VY"
+              class="w-full px-3 py-2 text-sm uppercase border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
           </div>
           <div class="col-span-1 sm:col-span-1">
             <label for="input-room" class="block text-xs font-semibold text-slate-700 mb-1">Phòng <span class="text-red-500">*</span></label>
@@ -485,7 +498,11 @@
         </div>
       </div>
 
-      <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+      <div class="border-t border-slate-100 bg-slate-50 shrink-0">
+        <div id="ingest-quick-counts-bar" class="hidden px-5 py-2 bg-teal-50/80 border-b border-teal-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <!-- Populated dynamically with quick counts before Save -->
+        </div>
+        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
         <button id="btn-copy-clean-prompt" type="button"
           class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition"
           title="Chỉ copy phần ngày mới chưa tóm tắt (đã ẩn danh) để gửi AI nếu cần">
@@ -501,6 +518,7 @@
             <i data-lucide="check-circle-2" class="w-4 h-4"></i>
             <span>Tóm tắt & Lưu ngày mới</span>
           </button>
+        </div>
         </div>
       </div>
     </div>
@@ -2362,6 +2380,10 @@
         editingAllergyId: null,
         roomFilterCollapsed: false,
         whoGrowthExpanded: false,
+        pedToolsExpanded: false,
+        dengueToolsExpanded: false,
+        diagHistoryOpenMap: {},
+        rbcHintExpandedMap: {},
         clinicalAlertFilter: 'all' // 'all' | 'long_fever' | 'long_abx'
       };
 
@@ -2380,6 +2402,276 @@
       let pendingIngestResult = null;
       let confirmCallback = null;
       let activeDengueChart = null;
+
+      // --- Ingest Safety Suite: 1-Tap Undo, Wrong-Patient Guard & Quick Counts ---
+      const INGEST_UNDO_SESSION_KEY = 'di_buong_pro_ingest_undo_v1';
+      let lastIngestUndoMap = {};
+      try {
+        const rawUndo = sessionStorage.getItem(INGEST_UNDO_SESSION_KEY);
+        if (rawUndo) {
+          const parsedUndo = JSON.parse(rawUndo);
+          if (parsedUndo && typeof parsedUndo === 'object') lastIngestUndoMap = parsedUndo;
+        }
+      } catch (_) {}
+
+      function persistIngestUndoMap() {
+        try {
+          const keys = Object.keys(lastIngestUndoMap);
+          if (keys.length > 10) {
+            keys.sort((a, b) => (lastIngestUndoMap[a].savedAt || 0) - (lastIngestUndoMap[b].savedAt || 0));
+            keys.slice(0, keys.length - 10).forEach((k) => delete lastIngestUndoMap[k]);
+          }
+          sessionStorage.setItem(INGEST_UNDO_SESSION_KEY, JSON.stringify(lastIngestUndoMap));
+        } catch (_) {}
+      }
+
+      function saveIngestUndoSnapshot(patient, summaryLabel) {
+        if (!patient || !patient.id) return;
+        try {
+          lastIngestUndoMap[patient.id] = {
+            snapshot: JSON.parse(JSON.stringify(patient)),
+            savedAt: Date.now(),
+            summary: summaryLabel || ''
+          };
+          persistIngestUndoMap();
+        } catch (_) {}
+      }
+
+      function restoreLastIngestUndo(patientId) {
+        const entry = lastIngestUndoMap[patientId];
+        if (!entry || !entry.snapshot) {
+          showToast('Không có bản chụp nào để hoàn tác.', 'info');
+          return;
+        }
+        const idx = state.patients.findIndex((p) => p.id === patientId);
+        if (idx === -1) return;
+        state.patients[idx] = JSON.parse(JSON.stringify(entry.snapshot));
+        delete lastIngestUndoMap[patientId];
+        persistIngestUndoMap();
+        saveState(false, patientId);
+        renderAll();
+        showToast('↩️ Đã hoàn tác nguyên trạng trước lần nạp vừa rồi!', 'info');
+      }
+
+      function parseAgeToMonthsGuard(ageStr) {
+        if (!ageStr) return null;
+        const s = String(ageStr).toLowerCase().trim();
+        const dOnly = s.match(/(\d+(?:[.,]\d+)?)\s*(?:ngày|ng)/);
+        if (dOnly && !/tuổi|tháng|năm/.test(s)) {
+          return parseFloat(dOnly[1].replace(',', '.')) / 30;
+        }
+        return parseAgeToMonths(s);
+      }
+
+      function checkWrongPatientGuard(patient, rawText) {
+        const result = {
+          hasMismatch: false,
+          mismatches: [],
+          detected: { sba: '', sex: null, age: '' }
+        };
+        if (!patient || !rawText) return result;
+        const text = String(rawText || '');
+
+        // 1. Detect SBA
+        const sbaMatch = text.match(/(?:Số\s*bệnh\s*án|Mã\s*hồ\s*sơ\s*bệnh\s*án|Mã\s*BA|SBA)\s*[:\-]\s*([A-Za-z0-9.\-\/]{3,})/i);
+        if (sbaMatch) result.detected.sba = sbaMatch[1].trim();
+
+        // 2. Detect Sex & Age
+        const sexAgeMatch = text.match(/Bệnh\s*nhân\s*(Nam|Nữ)\s*[,\-–]?\s*(\d+(?:[.,]\d+)?\s*(?:tuổi|tháng|ngày))/i);
+        if (sexAgeMatch) {
+          result.detected.sex = /nữ/i.test(sexAgeMatch[1]) ? 'F' : 'M';
+          result.detected.age = sexAgeMatch[2].replace(/\s+/g, ' ').trim();
+        } else {
+          const sexOnly = text.match(/(?:Giới\s*tính|Giới)\s*[:\-]\s*(Nam|Nữ)/i);
+          if (sexOnly) result.detected.sex = /nữ/i.test(sexOnly[1]) ? 'F' : 'M';
+          const ageOnly = text.match(/(?:^|[\n,;])\s*-?\s*Tuổi\s*[:\-]\s*(\d+(?:[.,]\d+)?\s*(?:tuổi|tháng|ngày)?)/i);
+          if (ageOnly) result.detected.age = ageOnly[1].replace(/\s+/g, ' ').trim();
+        }
+
+        // Compare SBA
+        const normSba = (v) => String(v || '').trim().replace(/\s+/g, '').toUpperCase();
+        if (patient.sba && result.detected.sba && normSba(patient.sba) !== normSba(result.detected.sba)) {
+          result.mismatches.push({
+            field: 'SBA',
+            expected: patient.sba,
+            detected: result.detected.sba,
+            detail: `Số bệnh án (SBA): hồ sơ đang mở "${patient.sba}" ≠ đoạn dán "${result.detected.sba}"`
+          });
+        }
+
+        // Compare Sex
+        if (patient.sex && result.detected.sex && patient.sex !== result.detected.sex) {
+          const expLabel = patient.sex === 'F' ? 'Nữ' : 'Nam';
+          const detLabel = result.detected.sex === 'F' ? 'Nữ' : 'Nam';
+          result.mismatches.push({
+            field: 'Giới tính',
+            expected: expLabel,
+            detected: detLabel,
+            detail: `Giới tính: hồ sơ đang mở "${expLabel}" ≠ đoạn dán "${detLabel}"`
+          });
+        }
+
+        // Compare Age
+        if (patient.age && result.detected.age) {
+          const m1 = parseAgeToMonthsGuard(patient.age);
+          const m2 = parseAgeToMonthsGuard(result.detected.age);
+          if (m1 !== null && m2 !== null && !Number.isNaN(m1) && !Number.isNaN(m2)) {
+            const diff = Math.abs(m1 - m2);
+            const threshold = Math.min(m1, m2) < 24 ? 3 : 12;
+            if (diff >= threshold) {
+              result.mismatches.push({
+                field: 'Tuổi',
+                expected: patient.age,
+                detected: result.detected.age,
+                detail: `Tuổi: hồ sơ đang mở "${patient.age}" ≠ đoạn dán "${result.detected.age}"`
+              });
+            }
+          }
+        }
+
+        result.hasMismatch = result.mismatches.length > 0;
+        return result;
+      }
+
+      function computeIngestQuickCounts(patient, result, checkedUnknownCount = 0) {
+        if (!result) return { parts: [], text: '', totalCount: 0 };
+        const CBC_KEYS = new Set(['wbc', 'plt', 'hct', 'hb', 'hgb', 'neu', 'lym', 'rbc', 'mcv', 'mch']);
+        const CHEM_KEYS = new Set(['crp', 'pct', 'ast', 'alt', 'ns1', 'igm', 'igg', 'glu', 'crea', 'urea', 'na', 'k', 'cl', 'lactate', 'bilirubin', 'albumin', 'd_dimer', 'ferritin']);
+        const isUltrasoundStr = (s) => /siêu\s*âm|sa|s\/â/i.test(String(s || ''));
+
+        let clinicalVisits = 0;
+        let cbcSamples = 0;
+        let chemLabs = 0;
+        let ultrasounds = 0;
+        let otherImaging = 0;
+        const medNames = new Set();
+
+        const countDayStats = (dayObj, oldDay) => {
+          if (!dayObj) return;
+          // Clinical visits
+          const newClin = Array.isArray(dayObj.clinicalSummary) ? dayObj.clinicalSummary : [];
+          const oldClin = oldDay && Array.isArray(oldDay.clinicalSummary) ? oldDay.clinicalSummary : [];
+          if (!oldDay) {
+            clinicalVisits += newClin.length;
+          } else {
+            const oldClinSet = new Set(oldClin.map(normalizeLineFingerprint));
+            const addedClin = newClin.filter((line) => !oldClinSet.has(normalizeLineFingerprint(line))).length;
+            clinicalVisits += addedClin;
+          }
+
+          // CBC samples
+          const countCbcInDay = (d) => {
+            if (!d) return 0;
+            const tl = Array.isArray(d.labTimeline) ? d.labTimeline : [];
+            const cbcEntries = tl.filter((entry) => entry && entry.labs && Object.keys(entry.labs).some((k) => CBC_KEYS.has(k.toLowerCase())));
+            if (cbcEntries.length > 0) return cbcEntries.length;
+            const labs = d.labs || {};
+            return Object.keys(labs).some((k) => CBC_KEYS.has(k.toLowerCase())) ? 1 : 0;
+          };
+          cbcSamples += Math.max(0, countCbcInDay(dayObj) - countCbcInDay(oldDay));
+
+          // Biochemistry / Rapid tests
+          const newLabs = dayObj.labs || {};
+          const oldLabs = (oldDay && oldDay.labs) ? oldDay.labs : {};
+          Object.keys(newLabs).forEach((k) => {
+            const kl = k.toLowerCase();
+            if (CHEM_KEYS.has(kl) && oldLabs[k] === undefined) {
+              chemLabs += 1;
+            }
+          });
+
+          // Imaging / Ultrasound
+          const newImgs = Array.isArray(dayObj.imaging) ? dayObj.imaging : [];
+          const oldImgSet = new Set((oldDay && Array.isArray(oldDay.imaging) ? oldDay.imaging : []).map(normalizeLineFingerprint));
+          newImgs.forEach((img) => {
+            if (oldImgSet.has(normalizeLineFingerprint(img))) return;
+            if (isUltrasoundStr(img)) ultrasounds += 1;
+            else otherImaging += 1;
+          });
+
+          // Meds (unique names added)
+          const oldMedSet = new Set();
+          if (oldDay) {
+            (oldDay.antibiotics || []).forEach((m) => oldMedSet.add(String(m.name || m).toLowerCase()));
+            (oldDay.supportMeds || []).forEach((m) => oldMedSet.add(String(m.name || m).toLowerCase()));
+            (oldDay.inpatientMeds || []).forEach((m) => oldMedSet.add(String(m.name || m).toLowerCase()));
+          }
+          const collectMeds = (arr) => {
+            (arr || []).forEach((m) => {
+              const nm = String((m && m.name) || m || '').trim().toLowerCase();
+              if (nm && !oldMedSet.has(nm)) medNames.add(nm);
+            });
+          };
+          collectMeds(dayObj.antibiotics);
+          collectMeds(dayObj.supportMeds);
+          collectMeds(dayObj.inpatientMeds);
+        };
+
+        (result.newDays || []).forEach((nd) => countDayStats(nd, null));
+        (result.mergedDays || []).forEach((md) => {
+          const oldDay = (patient && Array.isArray(patient.days))
+            ? patient.days.find((d) => d.dateKey === md.dateKey)
+            : null;
+          countDayStats(md.summarized, oldDay);
+        });
+
+        const parts = [];
+        if (clinicalVisits > 0) parts.push(`+${clinicalVisits} lượt diễn biến`);
+        if (cbcSamples > 0) parts.push(`+${cbcSamples} mẫu CTM`);
+        if (chemLabs > 0) parts.push(`+${chemLabs} chỉ số SH/Test`);
+        if (checkedUnknownCount > 0) parts.push(`+${checkedUnknownCount} XN khác`);
+        if (ultrasounds > 0) parts.push(`+${ultrasounds} Siêu âm`);
+        if (otherImaging > 0) parts.push(`+${otherImaging} CĐHA`);
+        if (medNames.size > 0) parts.push(`+${medNames.size} thuốc`);
+
+        return {
+          parts,
+          text: parts.join(' · '),
+          totalCount: clinicalVisits + cbcSamples + chemLabs + checkedUnknownCount + ultrasounds + otherImaging + medNames.size
+        };
+      }
+
+      function renderIngestQuickCountsBar(patient, result) {
+        const bar = document.getElementById('ingest-quick-counts-bar');
+        if (!bar) return;
+        const hasChanges = result && ((result.newDays && result.newDays.length > 0) || (result.mergedDays && result.mergedDays.length > 0));
+        if (!patient || !result || !hasChanges) {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          return;
+        }
+        const checkedUnknownCount = document.querySelectorAll('.chk-confirm-unknown-lab:checked').length;
+        const counts = computeIngestQuickCounts(patient, result, checkedUnknownCount);
+        const wrongGuard = result.wrongPatientGuard;
+        if (wrongGuard && wrongGuard.hasMismatch) {
+          const chkWrong = document.getElementById('chk-confirm-wrong-patient');
+          const confirmed = Boolean(chkWrong && chkWrong.checked);
+          bar.className = confirmed
+            ? 'px-5 py-2 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs'
+            : 'px-5 py-2 bg-red-50 border-b border-red-200 flex flex-wrap items-center justify-between gap-2 text-xs';
+          bar.innerHTML = `
+            <span class="font-bold ${confirmed ? 'text-amber-900' : 'text-red-700'}">
+              ${confirmed ? '⚠️ Đã xác nhận lưu:' : '🚨 Đang khóa nút Lưu do lệch thông tin BN — hãy tích xác nhận ở khung đỏ phía trên.'}
+            </span>
+            ${counts.text ? `<span class="font-semibold text-slate-700">${escapeHtml(counts.text)}</span>` : ''}
+          `;
+          bar.classList.remove('hidden');
+          return;
+        }
+        if (!counts.text) {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          return;
+        }
+        bar.className = 'px-5 py-2 bg-teal-50/90 border-b border-teal-200/80 flex flex-wrap items-center justify-between gap-2 text-xs';
+        bar.innerHTML = `
+          <span class="font-bold text-teal-900 flex items-center gap-1.5">
+            <span>📊 Kiểm đếm nhanh trước khi Lưu:</span>
+          </span>
+          <span class="font-bold text-teal-800">${escapeHtml(counts.text)}</span>
+        `;
+        bar.classList.remove('hidden');
+      }
 
       function loadSyncConfig() {
         const bakedUrl = (typeof DEFAULT_SYNC_URL === 'string' ? DEFAULT_SYNC_URL.trim() : '');
@@ -3027,22 +3319,38 @@
         const redFlagsSet = new Set();
         const unknownLabs = [];
         const unknownLabSeen = new Set();
+        let activeImagingIdx = -1;
+        let activeImagingTime = '';
+
+        const normalizeStuckLabUnits = (rawStr) => String(rawStr || '')
+          .replace(/(\d)10\^(\d+)\s*\/\s*([a-zA-Zµμ]+)/gi, '$1 10^$2/$3')
+          .replace(/(\d)(g\/[dD]?[lL]|mg\/[dD]?[lL]|mmol\/[lL]|µmol\/[lL]|umol\/[lL]|[iI]?U\/[lL]|f[lL]|pg|ng\/m[lL]|%)(?=$|[\s;,)])/g, '$1 $2')
+          .replace(/(DƯƠNG\s*TÍNH|ÂM\s*TÍNH)\s*Lần\b/gi, '$1');
 
         for (const item of timedLines) {
-          const line = item.text;
+          const line = normalizeStuckLabUnits(item.text);
           const timeKey = item.time || '';
           const lower = line.toLowerCase();
+          if (activeImagingIdx !== -1 && timeKey !== activeImagingTime) {
+            activeImagingIdx = -1;
+            activeImagingTime = '';
+          }
 
-          // 1. Extract core 9 compact labs line-by-line (safe against Cellular HGB, WBCP, #NEUT, PCT %)
+          // 1. Extract core 9 compact labs line-by-line (safe against Cellular HGB, WBCP, #NEUT, PCT %, and stuck 10^9/l units)
           let matchedAnyLab = false;
           for (const def of LAB_DEFS) {
             if (def.ignoreRegex && def.ignoreRegex.test(line)) continue;
             const m = line.match(def.regex);
             if (m && m[1]) {
-              const val = parseFloat(m[1].replace(',', '.'));
+              let val = parseFloat(m[1].replace(',', '.'));
               if (!Number.isNaN(val)) {
+                // Normalize HGB from g/dL (< 25) to g/L (x 10)
+                if (def.key === 'hgb' && val > 0 && val < 25) {
+                  val = Number((val * 10).toFixed(0));
+                }
                 labs[def.key] = val;
                 matchedAnyLab = true;
+                activeImagingIdx = -1;
                 if (timeKey) {
                   if (!labSamplesMap.has(timeKey)) labSamplesMap.set(timeKey, { time: timeKey, labs: {} });
                   labSamplesMap.get(timeKey).labs[def.key] = val;
@@ -3134,9 +3442,18 @@
               if (!imagingSeen.has(fp)) {
                 imagingSeen.add(fp);
                 imaging.push(stamped);
+                const isMultiLineModality = /(siêu âm|x[\-\s]?quang|xq\b|nội soi|cắt lớp vi tính|\bclvt\b|\bct\b|\bmri\b|cộng hưởng từ|điện tâm đồ|điện tim|\becg\b|\bekg\b)/i.test(cleaned);
+                if (isMultiLineModality) {
+                  activeImagingIdx = imaging.length - 1;
+                  activeImagingTime = timeKey;
+                } else {
+                  activeImagingIdx = -1;
+                }
               }
             }
             matchedAnyLab = true;
+          } else if (matchedAnyLab) {
+            activeImagingIdx = -1;
           }
 
           // 6. Medications (skip pure analyzer lines)
@@ -3176,7 +3493,15 @@
                 }
               }
             } else if (!isPureMed) {
-              clinicalSummary.push(line);
+              if (activeImagingIdx !== -1 && timeKey === activeImagingTime && !/^(?:BS\.|ThS\.|BSCK|TS\.|PGS\.|Kết thúc)/i.test(line)) {
+                const prevText = imaging[activeImagingIdx];
+                if (prevText && !prevText.toLowerCase().includes(line.toLowerCase())) {
+                  imaging[activeImagingIdx] = `${prevText} · ${line}`;
+                  imagingSeen.add(normalizeLineFingerprint(imaging[activeImagingIdx]));
+                }
+              } else {
+                clinicalSummary.push(line);
+              }
             }
           }
         }
@@ -3404,7 +3729,7 @@
           // Only treat (N) as outpatient day count when in *Y lệnh khác: with (BN)/(có) OR explicit "ngày N"
           const isPatientSupplied = /\((?:BN|có)\)|BN\s*tự\s*có|ngoại\s*trú/i.test(line);
           const leadingParenMatch = line.match(/^\((\d{1,2})\)\s*/);
-          const explicitWordMatch = line.match(/(?:ngày\s*(?:thứ\s*)?|\bN)(\d{1,2})\b/i);
+          const explicitWordMatch = line.match(/(?:ngày\s*(?:thứ\s*)?|\bN)(\d{1,2})\b(?!\s*(?:lần|cử|gói|viên|ống|lọ|chai|ml|mg|giọt|nhát|xịt|\/|x\b))/i);
           let explicitDayNum = null;
           if (explicitWordMatch) {
             explicitDayNum = parseInt(explicitWordMatch[1], 10);
@@ -4400,14 +4725,55 @@
         };
       }
 
+      function isDrugMentionedInCancelNotes(drugName, cancelNotes) {
+        if (!drugName || !Array.isArray(cancelNotes) || cancelNotes.length === 0) return false;
+        const canon = CANONICAL_DRUGS.find((d) => d.name === drugName);
+        const lowName = String(drugName).toLowerCase();
+        return cancelNotes.some((note) => {
+          const txt = String(note || '');
+          if (canon) {
+            if (canon.exclude && canon.exclude.test(txt)) return false;
+            if (canon.regex.test(txt)) return true;
+          }
+          return txt.toLowerCase().includes(lowName);
+        });
+      }
+
       function computeAntibioticStats(patient) {
         const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
         const abMap = new Map();
 
+        // Find the latest day that actually contains medication orders (so lab-only days don't mark active antibiotics as stopped)
+        let latestMedDayKey = null;
         days.forEach((day) => {
+          const hasMedOrder = (day.antibiotics && day.antibiotics.length > 0)
+            || (day.inpatientMeds && day.inpatientMeds.length > 0)
+            || (day.supportMeds && day.supportMeds.length > 0);
+          if (hasMedOrder) {
+            latestMedDayKey = day.dateKey;
+          }
+        });
+        if (!latestMedDayKey && days.length > 0) {
+          latestMedDayKey = days[days.length - 1].dateKey;
+        }
+
+        days.forEach((day) => {
+          const dayCancels = day.cancelNotes || [];
+
+          // Mark previously active drugs as canceled if explicitly stopped on this day
+          abMap.forEach((rec) => {
+            if (isDrugMentionedInCancelNotes(rec.name, dayCancels)) {
+              rec.canceledOnOrAfterLast = true;
+            }
+          });
+
           (day.antibiotics || []).forEach((ab) => {
+            const isCanceledToday = isDrugMentionedInCancelNotes(ab.name, dayCancels);
             if (!abMap.has(ab.name)) {
-              const offset = (ab.explicitDayNum && ab.explicitDayNum > 1) ? (ab.explicitDayNum - 1) : 0;
+              const usedDateKeys = new Set();
+              if (!isCanceledToday) usedDateKeys.add(day.dateKey);
+              const actualDays = usedDateKeys.size;
+              const offset = (!isCanceledToday && ab.explicitDayNum && ab.explicitDayNum > 1) ? (ab.explicitDayNum - 1) : 0;
               abMap.set(ab.name, {
                 name: ab.name,
                 category: ab.category || (/prednisolon|medrol/i.test(ab.name) ? 'corticoid' : 'abx'),
@@ -4415,31 +4781,49 @@
                 firstDateKey: day.dateKey,
                 lastDate: day.dateLabel,
                 lastDateKey: day.dateKey,
+                usedDateKeys,
                 outpatientOffset: offset,
                 hasOutpatientOffset: offset > 0,
-                dayCount: 1 + offset,
-                latestDetail: ab.detail
+                dayCount: actualDays + offset,
+                latestDetail: ab.detail,
+                canceledOnOrAfterLast: isCanceledToday
               });
             } else {
               const rec = abMap.get(ab.name);
               rec.lastDate = day.dateLabel;
               rec.lastDateKey = day.dateKey;
               rec.latestDetail = ab.detail;
-              const spanDays = diffCalendarDaysKeys(rec.firstDateKey, rec.lastDateKey) + 1;
-              if (ab.explicitDayNum && ab.explicitDayNum > (spanDays + rec.outpatientOffset)) {
-                rec.outpatientOffset = ab.explicitDayNum - spanDays;
+              if (!isCanceledToday) {
+                rec.usedDateKeys.add(day.dateKey);
+                rec.canceledOnOrAfterLast = false;
+              } else {
+                rec.canceledOnOrAfterLast = true;
+              }
+              const actualDays = rec.usedDateKeys.size;
+              if (!isCanceledToday && ab.explicitDayNum && ab.explicitDayNum > (actualDays + rec.outpatientOffset)) {
+                rec.outpatientOffset = ab.explicitDayNum - actualDays;
                 rec.hasOutpatientOffset = true;
               }
-              rec.dayCount = spanDays + rec.outpatientOffset;
+              rec.dayCount = actualDays + rec.outpatientOffset;
             }
           });
         });
 
-        const latestKey = days.length > 0 ? days[days.length - 1].dateKey : null;
-        return Array.from(abMap.values()).map((rec) => ({
-          ...rec,
-          isActive: rec.lastDateKey === latestKey
-        }));
+        return Array.from(abMap.values())
+          .filter((rec) => rec.dayCount > 0)
+          .map((rec) => ({
+            name: rec.name,
+            category: rec.category,
+            firstDate: rec.firstDate,
+            firstDateKey: rec.firstDateKey,
+            lastDate: rec.lastDate,
+            lastDateKey: rec.lastDateKey,
+            outpatientOffset: rec.outpatientOffset,
+            hasOutpatientOffset: rec.hasOutpatientOffset,
+            dayCount: rec.dayCount,
+            latestDetail: rec.latestDetail,
+            isActive: !rec.canceledOnOrAfterLast && rec.lastDateKey === latestMedDayKey
+          }));
       }
 
       function getLatestSupportMeds(patient) {
@@ -4879,24 +5263,61 @@
           </div>
         ` : '';
 
-        // Compact Pediatric Microcytic Anemia / Mentzer Index hint (without adding extra table rows)
-        const rbcHints = labDays
-          .filter((d) => d.rbcMeta && ((d.rbcMeta.mcv !== undefined && d.rbcMeta.mcv < 75) || (d.rbcMeta.mch !== undefined && d.rbcMeta.mch < 25)))
-          .map((d) => {
-            const m = d.rbcMeta;
-            const parts = [];
-            if (m.mcv !== undefined) parts.push(`MCV ${m.mcv} fL`);
-            if (m.mch !== undefined) parts.push(`MCH ${m.mch} pg`);
-            if (m.rdw !== undefined) parts.push(`RDW ${m.rdw}%`);
-            let mentzerTxt = '';
-            if (m.mentzer !== undefined) {
-              mentzerTxt = m.mentzer < 13
-                ? ` · Mentzer ${m.mentzer} (<13: cân nhắc Thalassemia)`
-                : ` · Mentzer ${m.mentzer} (≥13: thiên về thiếu sắt)`;
-            }
-            return `<div class="text-[11px] bg-rose-50/80 border border-rose-200/80 text-rose-800 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5"><span>🩸</span><span><strong>HC nhỏ nhược sắc (${escapeHtml(d.dateLabel.slice(0, 5))}):</strong> ${escapeHtml(parts.join(' · '))}${escapeHtml(mentzerTxt)}</span></div>`;
-          });
-        const rbcHintHtml = rbcHints.length > 0 ? `<div class="mt-2 space-y-1">${rbcHints.join('')}</div>` : '';
+        // Compact Pediatric Microcytic Anemia / Mentzer Index hint (1 single line for latest CBC; expandable if > 1 sample)
+        const rbcMatchDays = labDays
+          .filter((d) => d.rbcMeta && ((d.rbcMeta.mcv !== undefined && d.rbcMeta.mcv < 75) || (d.rbcMeta.mch !== undefined && d.rbcMeta.mch < 25)));
+        const formatRbcParts = (m) => {
+          const parts = [];
+          if (m.mcv !== undefined) parts.push(`MCV ${m.mcv} fL`);
+          if (m.mch !== undefined) parts.push(`MCH ${m.mch} pg`);
+          if (m.rdw !== undefined) parts.push(`RDW ${m.rdw}%`);
+          let mentzerTxt = '';
+          if (m.mentzer !== undefined) {
+            mentzerTxt = m.mentzer < 13
+              ? ` · Mentzer ${m.mentzer} (<13: cân nhắc Thalassemia)`
+              : ` · Mentzer ${m.mentzer} (≥13: thiên về thiếu sắt)`;
+          }
+          return `${parts.join(' · ')}${mentzerTxt}`;
+        };
+        let rbcHintHtml = '';
+        if (rbcMatchDays.length > 0) {
+          const latestRbcDay = rbcMatchDays[rbcMatchDays.length - 1];
+          const multiCount = rbcMatchDays.length;
+          const isRbcExpanded = Boolean(state.rbcHintExpandedMap && state.rbcHintExpandedMap[patient.id]);
+          const countTag = multiCount > 1 ? ` · ${multiCount} mẫu` : '';
+          const summaryText = formatRbcParts(latestRbcDay.rbcMeta);
+          if (multiCount === 1) {
+            rbcHintHtml = `
+              <div class="mt-2 text-[11px] bg-rose-50/80 border border-rose-200/80 text-rose-800 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+                <span>🩸</span>
+                <span><strong>HC nhỏ nhược sắc (${escapeHtml(latestRbcDay.dateLabel.slice(0, 5))}):</strong> ${escapeHtml(summaryText)}</span>
+              </div>
+            `;
+          } else {
+            const olderRowsHtml = isRbcExpanded
+              ? `<div class="mt-1.5 pt-1.5 border-t border-rose-200/70 space-y-1 text-[11px] text-rose-800/90">
+                  ${rbcMatchDays.slice(0, -1).reverse().map((d) => `
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-semibold shrink-0">${escapeHtml(d.dateLabel.slice(0, 5))}:</span>
+                      <span>${escapeHtml(formatRbcParts(d.rbcMeta))}</span>
+                    </div>
+                  `).join('')}
+                </div>`
+              : '';
+            rbcHintHtml = `
+              <div class="mt-2 bg-rose-50/80 border border-rose-200/80 text-rose-800 rounded-lg px-2.5 py-1.5">
+                <button id="btn-toggle-rbc-hints" type="button" class="w-full text-left text-[11px] flex items-center justify-between gap-2">
+                  <span class="flex items-center gap-1.5 min-w-0">
+                    <span>🩸</span>
+                    <span><strong>HC nhỏ nhược sắc (${escapeHtml(latestRbcDay.dateLabel.slice(0, 5))}${countTag}):</strong> ${escapeHtml(summaryText)}</span>
+                  </span>
+                  <span class="shrink-0 text-[10px] font-bold text-rose-700">${isRbcExpanded ? 'Thu gọn ▲' : 'Xem ▾'}</span>
+                </button>
+                ${olderRowsHtml}
+              </div>
+            `;
+          }
+        }
 
         return `
           ${labBulkBar}
@@ -4995,47 +5416,53 @@
         const wfhTitle = who.wfh && who.wfh.mode ? who.wfh.mode : (who.isUnder5 ? 'CN / CC (WHZ)' : 'BMI / Tuổi (WHO ≥ 5t)');
         const wfhUnit = who.wfh && who.wfh.mode && who.wfh.mode.startsWith('BMI') ? 'kg/m²' : 'kg';
 
+        const pedToolsOpen = Boolean(state.pedToolsExpanded);
         const whoExpanded = Boolean(state.whoGrowthExpanded);
         const anthroPreview = computeDengueAnthropometrics(patient);
-        const whoSummaryBits = [];
-        if (who.wfa && who.wfa.label) whoSummaryBits.push(`CN/T: ${who.wfa.label}`);
-        if (who.wfh && who.wfh.label) whoSummaryBits.push(`${who.isUnder5 ? 'CN/CC' : 'BMI'}: ${who.wfh.label}`);
         const whoCard = `
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-3.5 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <button id="btn-toggle-who-growth" type="button" class="flex items-center gap-2 text-left min-w-0 flex-1 group">
-                <i data-lucide="ruler" class="w-4 h-4 text-teal-600 shrink-0"></i>
-                <span class="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-teal-700 transition">Đánh giá tăng trưởng WHO</span>
-                ${!whoExpanded && whoSummaryBits.length > 0 ? `<span class="hidden sm:inline text-[11px] text-slate-500 truncate">• ${escapeHtml(whoSummaryBits.join(' • '))}</span>` : ''}
-              </button>
-              <div class="flex items-center gap-2 shrink-0">
-                ${whoExpanded ? `<button id="btn-edit-general-who" type="button" class="text-[11px] font-semibold text-teal-700 hover:underline">Cập nhật CN/CC</button>` : ''}
-                <button id="btn-toggle-who-growth-btn" type="button"
-                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-50 border border-slate-200 text-slate-700 hover:bg-teal-50 hover:text-teal-800 hover:border-teal-200 transition">
-                  <span>${whoExpanded ? 'Thu gọn ▲' : 'Xem WHO ▼'}</span>
-                </button>
-              </div>
-            </div>
-            ${whoExpanded ? `
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                ${renderWhoBox('CN / Tuổi (WAZ)', who.wfa, 'kg', 'Cần nhập Tuổi & Cân nặng (kg)')}
-                ${renderWhoBox('CC / Tuổi (HAZ)', who.hfa, 'cm', 'Cần nhập Tuổi & Chiều cao (cm)')}
-                ${renderWhoBox(wfhTitle, who.wfh, wfhUnit, 'Cần nhập đủ Cân nặng & Chiều cao')}
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <button id="btn-toggle-ped-tools" type="button"
+              class="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-slate-50 transition">
+              <span class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                <span>🧰 Công cụ Nhi khoa</span>
+                ${anthroPreview && anthroPreview.isOverweightOrObese ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-extrabold">CN HC</span>` : ''}
+              </span>
+              <span class="text-[11px] font-semibold text-slate-500">${pedToolsOpen ? 'Thu gọn ▲' : 'Mở ▾'}</span>
+            </button>
+            ${pedToolsOpen ? `
+              <div class="px-3.5 pb-3 pt-2 border-t border-slate-100 space-y-2.5 bg-slate-50/40">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="btn-toggle-who-growth" type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold border transition ${whoExpanded ? 'bg-teal-50 text-teal-800 border-teal-300' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                    <span>📏 Tăng trưởng WHO</span>
+                    <span class="text-[10px]">${whoExpanded ? '▲' : '▾'}</span>
+                  </button>
+                  <button id="btn-open-dose-calc" type="button"
+                    class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-xs transition">
+                    <span>🧮 Tính liều &amp; Dịch</span>
+                    ${patient.weight ? `<span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[11px] font-semibold">${escapeHtml(patient.weight)} kg</span>` : ''}
+                  </button>
+                  ${renderGinaHenButtonHtml(patient)}
+                </div>
+                ${whoExpanded ? `
+                  <div class="space-y-2 pt-1 border-t border-slate-200/70">
+                    <div class="flex items-center justify-between">
+                      <span class="text-[11px] font-bold text-slate-600">Đánh giá tăng trưởng WHO</span>
+                      <button id="btn-edit-general-who" type="button" class="text-[11px] font-semibold text-teal-700 hover:underline">Cập nhật CN/CC</button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      ${renderWhoBox('CN / Tuổi (WAZ)', who.wfa, 'kg', 'Cần nhập Tuổi & Cân nặng (kg)')}
+                      ${renderWhoBox('CC / Tuổi (HAZ)', who.hfa, 'cm', 'Cần nhập Tuổi & Chiều cao (cm)')}
+                      ${renderWhoBox(wfhTitle, who.wfh, wfhUnit, 'Cần nhập đủ Cân nặng & Chiều cao')}
+                    </div>
+                  </div>
+                ` : ''}
               </div>
             ` : ''}
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="btn-open-dose-calc" type="button"
-              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-xs transition">
-              <span>🧮 Tính liều &amp; Dịch</span>
-              ${patient.weight ? `<span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[11px] font-semibold">${escapeHtml(patient.weight)} kg</span>` : ''}
-              ${anthroPreview && anthroPreview.isOverweightOrObese ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-300 text-amber-950 text-[10px] font-extrabold">Có CN HC</span>` : ''}
-            </button>
-            ${renderGinaHenButtonHtml(patient)}
-          </div>
         `;
 
-        return `<div class="space-y-2.5">${feverCard}${whoCard}</div>`;
+        return `<div class="space-y-2.5">${whoCard}${feverCard}</div>`;
       }
 
       function renderDengueModuleHtml(patient) {
@@ -5175,24 +5602,39 @@
           { key: 'discharge', label: 'Xuất viện & PL 15', badge: dcEval.verdict === 'ready' ? 'Sẵn sàng RV' : `${dcEval.passedCount}/${dcEval.totalCount}` }
         ];
 
+        const dengueToolsOpen = Boolean(state.dengueToolsExpanded);
+        const activePanelCount = toggleDefs.filter((td) => Boolean(vis[td.key])).length;
         const toggleBarHtml = `
-          <div class="bg-white rounded-2xl border border-slate-200 px-3.5 py-2.5 shadow-sm flex flex-wrap items-center gap-2">
-            <span class="text-[11px] font-bold uppercase tracking-wide text-slate-400 mr-1">Mở công cụ SXH:</span>
-            ${toggleDefs.map((td) => {
-              const checked = Boolean(vis[td.key]);
-              return `
-                <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition ${checked ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100'}">
-                  <input type="checkbox" data-toggle-dengue-panel="${td.key}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
-                  <span>${escapeHtml(td.label)}</span>
-                  ${td.badge ? `<span class="px-1.5 py-0.2 rounded-md text-[10px] font-bold ${checked ? 'bg-rose-200/80 text-rose-900' : 'bg-white text-slate-500 border border-slate-200'}">${escapeHtml(td.badge)}</span>` : ''}
-                </label>
-              `;
-            }).join('')}
-            <button type="button" data-open-appendix="${ageGroup.dhcbPl}" title="Phụ lục SXH phiên cá nhân hóa theo tuổi và cân nặng bệnh nhân này"
-              class="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 transition">
-              <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
-              <span>Phụ lục theo BN</span>
-            </button>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+            <div class="px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+              <button id="btn-toggle-dengue-tools" type="button"
+                class="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-rose-700 transition">
+                <span>🧰 Công cụ SXH</span>
+                ${activeWarnIds.size > 0 ? `<span class="px-1.5 py-0.5 rounded-md bg-rose-100 text-rose-800 text-[10px] font-extrabold">DHCB ${activeWarnIds.size}/9</span>` : ''}
+                ${anthro && anthro.isOverweightOrObese ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-extrabold">CN HC</span>` : ''}
+                ${activePanelCount > 0 ? `<span class="px-1.5 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">${activePanelCount} đang mở</span>` : ''}
+                <span class="text-[11px] font-semibold text-slate-400">${dengueToolsOpen ? '▲' : '▾'}</span>
+              </button>
+              <button type="button" data-open-appendix="${ageGroup.dhcbPl}" title="Phụ lục SXH phiên cá nhân hóa theo tuổi và cân nặng bệnh nhân này"
+                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold border border-teal-200 bg-teal-50 text-teal-800 hover:bg-teal-100 transition">
+                <i data-lucide="calculator" class="w-3.5 h-3.5"></i>
+                <span>Phụ lục theo BN</span>
+              </button>
+            </div>
+            ${dengueToolsOpen ? `
+              <div class="px-3.5 pb-2.5 pt-2 border-t border-slate-100 bg-slate-50/40 flex flex-wrap items-center gap-2">
+                ${toggleDefs.map((td) => {
+                  const checked = Boolean(vis[td.key]);
+                  return `
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold cursor-pointer select-none transition ${checked ? 'bg-rose-50 border-rose-300 text-rose-900' : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-100'}">
+                      <input type="checkbox" data-toggle-dengue-panel="${td.key}" ${checked ? 'checked' : ''} class="rounded border-slate-300 text-rose-600 focus:ring-rose-500">
+                      <span>${escapeHtml(td.label)}</span>
+                      ${td.badge ? `<span class="px-1.5 py-0.2 rounded-md text-[10px] font-bold ${checked ? 'bg-rose-200/80 text-rose-900' : 'bg-slate-50 text-slate-500 border border-slate-200'}">${escapeHtml(td.badge)}</span>` : ''}
+                    </label>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
           </div>
         `;
 
@@ -5745,11 +6187,14 @@
           ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">Nặng / Cấp cứu</span>'
           : patient.severity === 'watch'
             ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Theo dõi sát</span>'
-            : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Ổn định</span>';
+            : '';
 
         const hasAllergyText = Boolean(patient.allergy && !/^không\s*(?:có|rõ)?$/i.test(patient.allergy.trim()));
         const isEditingAllergy = state.editingAllergyId === patient.id;
-        const allergyBanner = isEditingAllergy
+        const hasHandoffNote = Boolean(patient.handoffNote && patient.handoffNote.trim());
+        const isHandoffOpen = hasHandoffNote || Boolean(state.handoffOpenMap && state.handoffOpenMap[patient.id]);
+
+        const allergyCardHtml = isEditingAllergy
           ? `<div class="mt-2.5 p-2.5 rounded-xl bg-red-50/90 border border-red-300 space-y-2">
                <div class="flex items-center justify-between gap-2">
                  <label for="input-inline-allergy" class="text-[11px] font-bold text-red-900 flex items-center gap-1.5">
@@ -5777,13 +6222,51 @@
                    <span>Sửa</span>
                  </button>
                </div>`
-            : `<div class="mt-2 flex items-center">
-                 <button id="btn-edit-inline-allergy" type="button"
-                   class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-red-700 px-2.5 py-1 rounded-lg border border-dashed border-slate-200 hover:border-red-300 hover:bg-red-50/50 transition">
-                   <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-slate-400"></i>
-                   <span>+ Thêm lưu ý / tiền sử / dị ứng</span>
-                 </button>
-               </div>`;
+            : '';
+
+        const handoffCardHtml = isHandoffOpen
+          ? `<div class="mt-2.5 p-2.5 sm:p-3 rounded-xl border ${hasHandoffNote ? 'bg-amber-50/80 border-amber-200' : 'bg-slate-50/80 border-slate-200'}">
+               <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                 <label for="input-handoff-note" class="text-[11px] font-bold ${hasHandoffNote ? 'text-amber-900' : 'text-slate-600'} flex items-center gap-1.5">
+                   <i data-lucide="pin" class="w-3.5 h-3.5 ${hasHandoffNote ? 'text-amber-600' : 'text-slate-400'}"></i>
+                   <span>Ghi chú bàn giao nhanh cho BS khám sau</span>
+                 </label>
+                 <div class="flex items-center gap-2">
+                   ${patient.handoffAt ? `<span class="text-[10px] font-medium text-amber-800/80">${patient.handoffBy ? `${escapeHtml(patient.handoffBy)} • ` : ''}${new Date(patient.handoffAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>` : ''}
+                   ${!hasHandoffNote ? `<button id="btn-collapse-handoff-note" type="button" class="text-[10px] font-medium text-slate-400 hover:text-slate-600">Ẩn</button>` : ''}
+                 </div>
+               </div>
+               <div class="flex items-start gap-2">
+                 <textarea id="input-handoff-note" rows="2" placeholder="VD: Chờ kết quả cấy máu chiều nay • Nếu hết sốt ≥48h + PLT >50 thì mai cho ra viện..."
+                   class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none">${escapeHtml(patient.handoffNote || '')}</textarea>
+                 <button id="btn-save-handoff-note" type="button"
+                   class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition shadow-xs">Lưu</button>
+               </div>
+             </div>`
+          : '';
+
+        const emptyQuickButtons = [];
+        if (!hasAllergyText && !isEditingAllergy) {
+          emptyQuickButtons.push(`
+            <button id="btn-edit-inline-allergy" type="button"
+              class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-red-700 px-2 py-1 rounded-lg border border-dashed border-slate-200 hover:border-red-300 hover:bg-red-50/50 transition">
+              <span>＋ Lưu ý/Dị ứng</span>
+            </button>
+          `);
+        }
+        if (!isHandoffOpen) {
+          emptyQuickButtons.push(`
+            <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-amber-800 cursor-pointer select-none px-2 py-1 rounded-lg border border-dashed border-slate-200 hover:border-amber-300 hover:bg-amber-50/50 transition">
+              <input type="checkbox" id="toggle-handoff-note" class="sr-only">
+              <span>📌 Ghi chú bàn giao</span>
+            </label>
+          `);
+        }
+        const allergyAndHandoffBlock = `
+          ${allergyCardHtml}
+          ${handoffCardHtml}
+          ${emptyQuickButtons.length > 0 ? `<div class="mt-2 flex flex-wrap items-center gap-1.5">${emptyQuickButtons.join('<span class="text-slate-300 text-[11px] select-none">·</span>')}</div>` : ''}
+        `;
 
         const abHtml = abStats.length > 0
           ? abStats.map((ab) => `
@@ -5959,7 +6442,7 @@
                     ${(() => {
                       const ts = patient.lastIngestAt || null;
                       if (!ts) {
-                        return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-200 text-[11px] font-medium" title="Chưa bấm Nạp Ảnh / PDF / Text cho bệnh nhân này"><i data-lucide="clock" class="w-3 h-3"></i> Chưa nạp Ảnh/PDF/Text</span>`;
+                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-200 text-[11px] font-medium" title="Chưa bấm Nạp cho bệnh nhân này"><i data-lucide="clock" class="w-3 h-3"></i> Chưa nạp</span>`;
                       }
                       const diffMs = Math.max(0, Date.now() - ts);
                       const diffMin = Math.floor(diffMs / 60000);
@@ -5969,14 +6452,22 @@
                       const dtStr = formatRealLocalDateTime(ts);
                       const cls = diffHr >= 24 ? 'bg-rose-50 text-rose-700 border-rose-200' : diffHr >= 12 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200';
                       const byTxt = patient.lastIngestBy ? ` • ${escapeHtml(patient.lastIngestBy)}` : '';
-                      return `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${cls}" title="Thời điểm bấm Nạp Ảnh / PDF / Text mới nhất"><i data-lucide="clock" class="w-3 h-3"></i> Nạp Ảnh/PDF/Text: ${dtStr} (${rel})${byTxt}</span>`;
+                      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${cls}" title="Thời điểm bấm Nạp mới nhất"><i data-lucide="clock" class="w-3 h-3"></i> Nạp: ${dtStr} (${rel})${byTxt}</span>`;
                     })()}
                     ${patient.updatedBy ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium"><i data-lucide="user-check" class="w-3 h-3 text-teal-600"></i> ${escapeHtml(patient.updatedBy)}${patient.updatedAt ? ` • ${new Date(patient.updatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}</span>` : ''}
                   </div>
-                  <p class="text-sm font-semibold text-slate-800 mt-2">
-                    <span class="text-slate-400 font-normal">Chẩn đoán:</span> ${escapeHtml(patient.diagnosis || 'Chưa nhập chẩn đoán')}
-                  </p>
-                  ${(patient.diagnosisHistory && patient.diagnosisHistory.length > 1) ? `
+                  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-2">
+                    <p class="text-sm font-semibold text-slate-800">
+                      <span class="text-slate-400 font-normal">Chẩn đoán:</span> ${escapeHtml(patient.diagnosis || 'Chưa nhập chẩn đoán')}
+                    </p>
+                    ${(patient.diagnosisHistory && patient.diagnosisHistory.length > 1) ? `
+                      <button id="btn-toggle-diag-history" type="button"
+                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-800 border border-slate-200 transition">
+                        <span>Lịch sử CĐ (${patient.diagnosisHistory.length} mốc) ${(state.diagHistoryOpenMap && state.diagHistoryOpenMap[patient.id]) ? '▲' : '▾'}</span>
+                      </button>
+                    ` : ''}
+                  </div>
+                  ${(patient.diagnosisHistory && patient.diagnosisHistory.length > 1 && state.diagHistoryOpenMap && state.diagHistoryOpenMap[patient.id]) ? `
                     <div class="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1">
                       <span class="font-semibold text-slate-500">Đổi chẩn đoán:</span>
                       ${patient.diagnosisHistory.map((dh, idx) => `
@@ -5997,8 +6488,15 @@
                   <button id="btn-open-ingest" type="button"
                     class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-teal-600 text-white hover:bg-teal-700 shadow-sm transition">
                     <i data-lucide="file-plus-2" class="w-4 h-4"></i>
-                    <span>Nạp Ảnh / PDF / Text</span>
+                    <span>Nạp</span>
                   </button>
+                  ${lastIngestUndoMap[patient.id] ? `
+                    <button id="btn-undo-last-ingest" type="button" title="Hoàn tác nguyên trạng trước lần nạp lúc ${escapeHtml(formatRealLocalDateTime(lastIngestUndoMap[patient.id].savedAt))}${lastIngestUndoMap[patient.id].summary ? ' (' + escapeHtml(lastIngestUndoMap[patient.id].summary) + ')' : ''}"
+                      class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 shadow-xs transition">
+                      <i data-lucide="undo-2" class="w-4 h-4"></i>
+                      <span>↩️ Hoàn tác lần nạp</span>
+                    </button>
+                  ` : ''}
                   <button id="btn-edit-patient" type="button" title="Sửa thông tin BN"
                     class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">
                     <i data-lucide="pencil" class="w-4 h-4"></i>
@@ -6009,43 +6507,7 @@
                   </button>
                 </div>
               </div>
-              ${allergyBanner}
-              <!-- Ghi chú bàn giao nhanh cho BS khám sau (ẩn mặc định, mở khi có ghi chú hoặc BS tích mở) -->
-              ${(() => {
-                const hasNote = Boolean(patient.handoffNote && patient.handoffNote.trim());
-                const isOpen = hasNote || Boolean(state.handoffOpenMap && state.handoffOpenMap[patient.id]);
-                if (!isOpen) {
-                  return `
-                    <div class="mt-2.5 flex items-center">
-                      <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-amber-800 cursor-pointer select-none px-2.5 py-1 rounded-lg border border-dashed border-slate-200 hover:border-amber-300 hover:bg-amber-50/50 transition">
-                        <input type="checkbox" id="toggle-handoff-note" class="rounded border-slate-300 text-amber-600 focus:ring-amber-400">
-                        <i data-lucide="pin" class="w-3.5 h-3.5 text-slate-400"></i>
-                        <span>Ghi chú bàn giao nhanh cho BS khám sau</span>
-                      </label>
-                    </div>
-                  `;
-                }
-                return `
-                  <div class="mt-3 p-2.5 sm:p-3 rounded-xl border ${hasNote ? 'bg-amber-50/80 border-amber-200' : 'bg-slate-50/80 border-slate-200'}">
-                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                      <label for="input-handoff-note" class="text-[11px] font-bold ${hasNote ? 'text-amber-900' : 'text-slate-600'} flex items-center gap-1.5">
-                        <i data-lucide="pin" class="w-3.5 h-3.5 ${hasNote ? 'text-amber-600' : 'text-slate-400'}"></i>
-                        <span>Ghi chú bàn giao nhanh cho BS khám sau</span>
-                      </label>
-                      <div class="flex items-center gap-2">
-                        ${patient.handoffAt ? `<span class="text-[10px] font-medium text-amber-800/80">${patient.handoffBy ? `${escapeHtml(patient.handoffBy)} • ` : ''}${new Date(patient.handoffAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>` : ''}
-                        ${!hasNote ? `<button id="btn-collapse-handoff-note" type="button" class="text-[10px] font-medium text-slate-400 hover:text-slate-600">Ẩn</button>` : ''}
-                      </div>
-                    </div>
-                    <div class="flex items-start gap-2">
-                      <textarea id="input-handoff-note" rows="2" placeholder="VD: Chờ kết quả cấy máu chiều nay • Nếu hết sốt ≥48h + PLT >50 thì mai cho ra viện..."
-                        class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none">${escapeHtml(patient.handoffNote || '')}</textarea>
-                      <button id="btn-save-handoff-note" type="button"
-                        class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition shadow-xs">Lưu</button>
-                    </div>
-                  </div>
-                `;
-              })()}
+              ${allergyAndHandoffBlock}
             </div>
 
             <!-- Smart Clinical Alert Reminders (Sốt ≥ 5 ngày / KS ≥ 5 ngày) -->
@@ -6065,16 +6527,6 @@
 
             <!-- Dengue Mode Dedicated Panels -->
             ${renderDengueModuleHtml(patient)}
-            ${patient.isDengue ? `
-              <div class="flex flex-wrap items-center gap-2">
-                <button id="btn-open-dose-calc" type="button"
-                  class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-xs transition">
-                  <span>🧮 Tính liều &amp; Dịch</span>
-                  ${patient.weight ? `<span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[11px] font-semibold">${escapeHtml(patient.weight)} kg</span>` : ''}
-                </button>
-                ${renderGinaHenButtonHtml(patient)}
-              </div>
-            ` : ''}
 
             <!-- 2. Priority Section Immediately After Illness Day: Labs & Daily Progression -->
             <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
@@ -6141,10 +6593,12 @@
                 <span>Điều trị &amp; Đếm ngày kháng sinh</span>
               </h3>
               <div class="space-y-2">${abHtml}</div>
-              <div class="pt-2 border-t border-slate-100">
-                <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Thuốc hỗ trợ / Dịch truyền mới nhất</div>
-                ${supportHtml}
-              </div>
+              ${latestSupport.length > 0 ? `
+                <div class="pt-2 border-t border-slate-100">
+                  <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Thuốc hỗ trợ / Dịch truyền mới nhất</div>
+                  ${supportHtml}
+                </div>
+              ` : ''}
             </div>
           </div>
         `;
@@ -7437,6 +7891,10 @@
         if (fc) fc.classList.add('hidden');
         const ep = document.getElementById('admission-exam-preview-wrap');
         if (ep) { ep.classList.add('hidden'); ep.classList.remove('flex'); }
+        const unkWrap = document.getElementById('admission-unknown-labs-wrap');
+        const unkList = document.getElementById('admission-unknown-labs-list');
+        if (unkWrap) unkWrap.classList.add('hidden');
+        if (unkList) unkList.innerHTML = '';
       }
 
       function handleAdmissionSheetInput() {
@@ -7554,6 +8012,38 @@
           }
         }
 
+        // Show unknown labs ask-doctor checklist inside Add Patient modal when pasting full record
+        const admUnkWrap = document.getElementById('admission-unknown-labs-wrap');
+        const admUnkList = document.getElementById('admission-unknown-labs-list');
+        if (admUnkWrap && admUnkList) {
+          const allAdmUnk = [];
+          const seenAdmUnk = new Set();
+          if (fullIngest && Array.isArray(fullIngest.newDays)) {
+            fullIngest.newDays.forEach((d) => {
+              (d.unknownLabs || []).forEach((u) => {
+                const key = `${u.dateKey}|${u.time || ''}|${u.text}`;
+                if (!seenAdmUnk.has(key)) {
+                  seenAdmUnk.add(key);
+                  allAdmUnk.push(u);
+                }
+              });
+            });
+          }
+          if (allAdmUnk.length > 0) {
+            admUnkList.innerHTML = allAdmUnk.map((u, idx) => `
+              <label class="flex items-start gap-2 px-2 py-1 rounded-lg bg-white border border-amber-200 text-[11px] text-slate-800 cursor-pointer select-none">
+                <input type="checkbox" class="adm-unk-chk mt-0.5 rounded border-amber-300 text-amber-600 focus:ring-amber-500"
+                  data-datekey="${escapeHtml(u.dateKey)}" data-time="${escapeHtml(u.time || '')}" data-text="${escapeHtml(u.text)}" checked>
+                <span><strong class="text-amber-900">${escapeHtml((u.dateLabel || '').slice(0, 5))}${u.time ? ' ' + escapeHtml(u.time) : ''}:</strong> ${escapeHtml(u.text)}</span>
+              </label>
+            `).join('');
+            admUnkWrap.classList.remove('hidden');
+          } else {
+            admUnkList.innerHTML = '';
+            admUnkWrap.classList.add('hidden');
+          }
+        }
+
         if (st) {
           if (filledLabels.length > 0 || parsed.suggestedFever || parsed.abnormalExam) {
             const prefix = fullIngest ? '✓ Hồ sơ tổng hợp' : '✓ Phiếu vào viện';
@@ -7579,7 +8069,7 @@
         const modal = document.getElementById('modal-patient');
         document.getElementById('modal-patient-title').textContent = patientToEdit ? 'Cập nhật thông tin bệnh nhân' : 'Thêm bệnh nhân mới';
         document.getElementById('input-patient-id').value = patientToEdit ? patientToEdit.id : '';
-        document.getElementById('input-name').value = patientToEdit ? patientToEdit.name : '';
+        document.getElementById('input-name').value = patientToEdit ? String(patientToEdit.name || '').toUpperCase() : '';
         document.getElementById('input-room').value = patientToEdit ? patientToEdit.room : '';
         const sbaField = document.getElementById('input-sba');
         if (sbaField) sbaField.value = patientToEdit ? (patientToEdit.sba || '') : '';
@@ -7651,6 +8141,8 @@
         document.getElementById('ingest-textarea').value = '';
         document.getElementById('chk-merge-same-day').checked = false;
         document.getElementById('ingest-preview-box').classList.add('hidden');
+        const quickBarReset = document.getElementById('ingest-quick-counts-bar');
+        if (quickBarReset) { quickBarReset.classList.add('hidden'); quickBarReset.innerHTML = ''; }
         document.getElementById('btn-apply-ingest').disabled = true;
         pendingIngestResult = null;
 
@@ -7680,20 +8172,42 @@
           box.classList.add('hidden');
           applyBtn.disabled = true;
           pendingIngestResult = null;
+          renderIngestQuickCountsBar(null, null);
           return;
         }
 
         const result = analyzeIncrementalIngest(patient, text, allowMerge);
+        const wrongGuard = checkWrongPatientGuard(patient, text);
+        result.wrongPatientGuard = wrongGuard;
         pendingIngestResult = result;
         box.classList.remove('hidden');
 
         const hasChanges = result.newDays.length > 0 || result.mergedDays.length > 0;
-        applyBtn.disabled = !hasChanges;
+        // Lock Save button whenever Wrong-Patient Guard detects mismatch until explicitly confirmed
+        applyBtn.disabled = !hasChanges || wrongGuard.hasMismatch;
+
+        const wrongPatientBannerHtml = wrongGuard.hasMismatch ? `
+          <div id="wrong-patient-guard-box" class="p-3 rounded-xl bg-red-50 border-2 border-red-400 space-y-2">
+            <div class="font-extrabold text-red-800 text-xs flex items-center gap-1.5">
+              <span>🚨 CẢNH BÁO: NGHI DÁN NHẦM HỒ SƠ BỆNH NHÂN KHÁC!</span>
+            </div>
+            <ul class="list-disc pl-5 text-xs text-red-900 space-y-0.5 font-medium">
+              ${wrongGuard.mismatches.map((m) => `<li>${escapeHtml(m.detail)}</li>`).join('')}
+            </ul>
+            ${hasChanges ? `
+              <label class="flex items-start gap-2 pt-1.5 border-t border-red-200 cursor-pointer text-xs font-bold text-red-950 select-none">
+                <input id="chk-confirm-wrong-patient" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-red-400 text-red-600 focus:ring-red-500">
+                <span>Tôi đã đối chiếu kỹ và xác nhận vẫn muốn Lưu vào hồ sơ của ${escapeHtml(maskName(patient.name))} (Phòng ${escapeHtml(patient.room)})</span>
+              </label>
+            ` : ''}
+          </div>
+        ` : '';
 
         if (!hasChanges) {
           banner.className = 'px-3.5 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 bg-amber-50 text-amber-900 border-b border-amber-200';
           banner.innerHTML = `<span>⚠️ Tất cả ${result.skippedDates.length} ngày trong đoạn văn bản đều đã được tóm tắt trước đó — không có dữ liệu lặp nào được nạp thêm.</span>`;
-          details.innerHTML = `<p class="text-slate-600">Các ngày đã bỏ qua: <strong>${escapeHtml(result.skippedDates.join(', '))}</strong>. Nếu muốn bổ sung thêm diễn tiến chiều cho ngày gần nhất, hãy tích vào ô <em>"Cho phép gộp thêm dòng mới trong cùng ngày gần nhất"</em>.</p>`;
+          details.innerHTML = `${wrongPatientBannerHtml}<p class="text-slate-600">Các ngày đã bỏ qua: <strong>${escapeHtml(result.skippedDates.join(', '))}</strong>. Nếu muốn bổ sung thêm diễn tiến chiều cho ngày gần nhất, hãy tích vào ô <em>"Cho phép gộp thêm dòng mới trong cùng ngày gần nhất"</em>.</p>`;
+          renderIngestQuickCountsBar(patient, result);
           return;
         }
 
@@ -7707,7 +8221,7 @@
         if (result.mergedDays.length > 0) parts.push(`Gộp vào ${result.mergedDays.length} ngày đã có`);
         banner.innerHTML = `<span>✅ ${escapeHtml(parts.join(' • '))}</span>`;
 
-        let html = '';
+        let html = wrongPatientBannerHtml;
         if (result.skippedDates.length > 0) {
           html += `
             <div class="flex flex-wrap items-center gap-1.5 text-slate-500">
@@ -7831,13 +8345,26 @@
         if (btnAll) {
           btnAll.addEventListener('click', () => {
             details.querySelectorAll('.chk-confirm-unknown-lab').forEach((c) => { c.checked = true; });
+            renderIngestQuickCountsBar(patient, result);
           });
         }
         if (btnNone) {
           btnNone.addEventListener('click', () => {
             details.querySelectorAll('.chk-confirm-unknown-lab').forEach((c) => { c.checked = false; });
+            renderIngestQuickCountsBar(patient, result);
           });
         }
+        details.querySelectorAll('.chk-confirm-unknown-lab').forEach((c) => {
+          c.addEventListener('change', () => renderIngestQuickCountsBar(patient, result));
+        });
+        const chkWrongPatient = document.getElementById('chk-confirm-wrong-patient');
+        if (chkWrongPatient) {
+          chkWrongPatient.addEventListener('change', () => {
+            applyBtn.disabled = !(hasChanges && chkWrongPatient.checked);
+            renderIngestQuickCountsBar(patient, result);
+          });
+        }
+        renderIngestQuickCountsBar(patient, result);
       }
 
       // --- Daily Quick Entry Modal Controller ---
@@ -8015,6 +8542,22 @@
         pendingAdmissionFever = null;
         document.getElementById('admission-fever-confirm').classList.add('hidden');
       });
+      document.getElementById('btn-adm-unk-all')?.addEventListener('click', () => {
+        document.querySelectorAll('#admission-unknown-labs-list .adm-unk-chk').forEach((c) => { c.checked = true; });
+      });
+      document.getElementById('btn-adm-unk-none')?.addEventListener('click', () => {
+        document.querySelectorAll('#admission-unknown-labs-list .adm-unk-chk').forEach((c) => { c.checked = false; });
+      });
+      document.getElementById('input-name').addEventListener('input', (e) => {
+        const el = e.target;
+        const start = el.selectionStart;
+        const end = el.selectionEnd;
+        const upper = el.value.toUpperCase();
+        if (el.value !== upper) {
+          el.value = upper;
+          try { el.setSelectionRange(start, end); } catch (_) {}
+        }
+      });
       document.getElementById('input-name').addEventListener('keydown', (e) => {
         if (e.key === 'Enter') {
           const roomEl = document.getElementById('input-room');
@@ -8030,7 +8573,7 @@
       document.getElementById('form-patient').addEventListener('submit', (e) => {
         e.preventDefault();
         const id = document.getElementById('input-patient-id').value;
-        const name = document.getElementById('input-name').value.trim();
+        const name = document.getElementById('input-name').value.trim().toUpperCase();
         const room = document.getElementById('input-room').value.trim().toUpperCase();
         const sba = (document.getElementById('input-sba')?.value || '').trim();
         const sex = document.getElementById('input-sex').value;
@@ -8112,7 +8655,23 @@
             lastIngestBy: (pendingAdmissionFullIngest && pendingAdmissionFullIngest.newDays && pendingAdmissionFullIngest.newDays.length > 0) ? (syncConfig.doctorName || '').trim() : '',
             days: (() => {
               if (pendingAdmissionFullIngest && pendingAdmissionFullIngest.newDays && pendingAdmissionFullIngest.newDays.length > 0) {
-                return pendingAdmissionFullIngest.newDays.slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+                const daysCopy = pendingAdmissionFullIngest.newDays.slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+                const checkedAdmUnk = Array.from(document.querySelectorAll('#admission-unknown-labs-list .adm-unk-chk:checked'));
+                checkedAdmUnk.forEach((chk) => {
+                  const dk = chk.getAttribute('data-datekey');
+                  const tm = chk.getAttribute('data-time') || '';
+                  const txt = chk.getAttribute('data-text') || '';
+                  const targetDay = daysCopy.find((d) => d.dateKey === dk);
+                  if (targetDay && txt) {
+                    if (!Array.isArray(targetDay.imaging)) targetDay.imaging = [];
+                    const stamped = tm ? `${tm} · ${txt}` : txt;
+                    if (!targetDay.imaging.some((im) => normalizeLineFingerprint(im) === normalizeLineFingerprint(stamped))) {
+                      targetDay.imaging.push(stamped);
+                    }
+                  }
+                });
+                daysCopy.forEach((d) => { if (d && d.unknownLabs) delete d.unknownLabs; });
+                return daysCopy;
               }
               const chk = document.getElementById('chk-include-admission-exam');
               if (pendingAdmissionExam && pendingAdmissionExam.findings && (!chk || chk.checked)) {
@@ -8226,6 +8785,11 @@
           return;
         }
 
+        if (e.target.closest('#btn-undo-last-ingest')) {
+          restoreLastIngestUndo(patient.id);
+          return;
+        }
+
         if (e.target.closest('#btn-edit-patient') || e.target.closest('[data-open-edit-inline]')) {
           openPatientModal(patient);
           return;
@@ -8280,6 +8844,36 @@
             const fd = document.getElementById('input-fever-date');
             if (fd) fd.focus();
           }, 80);
+          return;
+        }
+
+        if (e.target.closest('#btn-toggle-ped-tools')) {
+          state.pedToolsExpanded = !state.pedToolsExpanded;
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+
+        if (e.target.closest('#btn-toggle-dengue-tools')) {
+          state.dengueToolsExpanded = !state.dengueToolsExpanded;
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+
+        if (e.target.closest('#btn-toggle-diag-history')) {
+          state.diagHistoryOpenMap = state.diagHistoryOpenMap || {};
+          state.diagHistoryOpenMap[patient.id] = !state.diagHistoryOpenMap[patient.id];
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+
+        if (e.target.closest('#btn-toggle-rbc-hints')) {
+          state.rbcHintExpandedMap = state.rbcHintExpandedMap || {};
+          state.rbcHintExpandedMap[patient.id] = !state.rbcHintExpandedMap[patient.id];
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
           return;
         }
 
@@ -8677,6 +9271,20 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
       document.getElementById('btn-apply-ingest').addEventListener('click', () => {
         const patient = state.patients.find((p) => p.id === state.selectedId);
         if (!patient || !pendingIngestResult) return;
+
+        // Enforce Wrong-Patient Guard before mutating patient record
+        if (pendingIngestResult.wrongPatientGuard && pendingIngestResult.wrongPatientGuard.hasMismatch) {
+          const chkWrong = document.getElementById('chk-confirm-wrong-patient');
+          if (!chkWrong || !chkWrong.checked) {
+            showToast('🚨 Vui lòng tích xác nhận ở khung cảnh báo đỏ trước khi Lưu!', 'error');
+            return;
+          }
+        }
+
+        // Capture 1-tap Undo snapshot BEFORE applying any changes
+        const checkedUnknownCnt = document.querySelectorAll('.chk-confirm-unknown-lab:checked').length;
+        const quickSummaryObj = computeIngestQuickCounts(patient, pendingIngestResult, checkedUnknownCnt);
+        saveIngestUndoSnapshot(patient, quickSummaryObj.text);
 
         patient.days = patient.days || [];
 
@@ -9190,6 +9798,7 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
         doseCalcState.customWeight = '';
         doseCalcState.fluidPct = 100;
         doseCalcState.editingAbx = false;
+        doseCalcState.activeTab = '';
         renderDoseCalcModal();
         doseCalcModal.classList.remove('hidden');
         doseCalcModal.classList.add('flex');
@@ -9347,58 +9956,36 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
             </div>
           </div>
 
-          <!-- Group 1: Hạ sốt – Giảm đau -->
-          <div class="space-y-2">
-            <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">1. Hạ sốt – Giảm đau</h3>
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div class="p-3 rounded-xl border border-teal-200 bg-teal-50/40 space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold text-slate-900">Paracetamol</span>
-                  <span class="text-[11px] font-bold text-teal-800">${activeW > 0 ? `${paraMin}–${paraMax} mg/lần` : '—'}</span>
-                </div>
-                <div class="text-[11px] text-slate-600">10–15 mg/kg/lần • cách 4–6h • tối đa ${activeW > 0 ? `${paraDailyMax} mg/ngày` : '60 mg/kg/ngày (trần 4g)'}</div>
-                <div class="px-2.5 py-1.5 rounded-lg bg-white border border-teal-200 text-xs font-bold text-teal-900">
-                  Gợi ý gói (80/150/250/500mg): <span class="text-teal-700">${escapeHtml(paraSachet)}</span>
-                </div>
-              </div>
-
-              <div class="p-3 rounded-xl border ${ibuBlocked ? 'border-red-300 bg-red-50/70' : 'border-slate-200 bg-white'} space-y-1.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-bold ${ibuBlocked ? 'line-through text-slate-400' : 'text-slate-900'}">Ibuprofen</span>
-                  <span class="text-[11px] font-bold ${ibuBlocked ? 'line-through text-slate-400' : 'text-slate-800'}">${activeW > 0 ? `${ibuMin}–${ibuMax} mg/lần` : '—'}</span>
-                </div>
-                <div class="text-[11px] ${ibuBlocked ? 'line-through text-slate-400' : 'text-slate-600'}">5–10 mg/kg/lần • cách 6–8h • tối đa ${activeW > 0 ? `${ibuDailyMax} mg/ngày` : '40 mg/kg/ngày (trần 1,2g)'}</div>
-                <div class="px-2.5 py-1.5 rounded-lg ${ibuBlocked ? 'bg-red-600 text-white font-bold' : 'bg-amber-50 border border-amber-200 text-amber-900 font-medium'} text-[11px]">
-                  ${ibuBlocked ? '⛔ ' : '⚠️ '}Chống chỉ định nếu nghi SXH / trẻ &lt; 6 tháng / mất nước${isDengueRisk ? ' (Ca đang nghi/theo dõi SXH)' : (isUnder6m ? ' (Trẻ < 6 tháng)' : '')}
-                </div>
-              </div>
-            </div>
+          <!-- 3 Compact Tabs (Collapsed by default; tap any tab to open) -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <button type="button" data-dose-tab="fluid"
+              class="px-3 py-2.5 rounded-xl text-xs font-bold border text-left flex items-center justify-between gap-2 transition ${doseCalcState.activeTab === 'fluid' ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-teal-50 hover:border-teal-300'}">
+              <span>💧 1. Dịch duy trì 4–2–1</span>
+              <span class="text-[10px] opacity-80">${doseCalcState.activeTab === 'fluid' ? '▲' : '▾'}</span>
+            </button>
+            <button type="button" data-dose-tab="fever"
+              class="px-3 py-2.5 rounded-xl text-xs font-bold border text-left flex items-center justify-between gap-2 transition ${doseCalcState.activeTab === 'fever' ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-teal-50 hover:border-teal-300'}">
+              <span>🌡️ 2. Hạ sốt – Giảm đau</span>
+              <span class="text-[10px] opacity-80">${doseCalcState.activeTab === 'fever' ? '▲' : '▾'}</span>
+            </button>
+            <button type="button" data-dose-tab="abx"
+              class="px-3 py-2.5 rounded-xl text-xs font-bold border text-left flex items-center justify-between gap-2 transition ${doseCalcState.activeTab === 'abx' ? 'bg-teal-600 text-white border-teal-600 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-teal-50 hover:border-teal-300'}">
+              <span>💊 3. Kháng sinh Khoa Nhi</span>
+              <span class="text-[10px] opacity-80">${doseCalcState.activeTab === 'abx' ? '▲' : '▾'}</span>
+            </button>
           </div>
 
-          <!-- Group 2: Kháng sinh thường dùng tại Khoa Nhi -->
-          <div class="space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">2. Kháng sinh thường dùng tại Khoa Nhi</h3>
-              <div class="flex items-center gap-1.5">
-                ${doseCalcState.editingAbx ? `
-                  <button id="btn-add-ped-abx" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100">+ Thêm thuốc</button>
-                  <button id="btn-reset-ped-abx" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">Mặc định</button>
-                ` : ''}
-                <button id="btn-toggle-edit-abx" type="button"
-                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${doseCalcState.editingAbx ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-                  ${doseCalcState.editingAbx ? '✓ Lưu danh mục' : '✏️ Sửa liều & chế phẩm'}
-                </button>
-              </div>
-            </div>
-            <div class="space-y-2">
-              ${abxCardsHtml}
-            </div>
-          </div>
+          ${!doseCalcState.activeTab ? `
+            <p class="text-xs text-slate-500 text-center py-2 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+              Chọn 1 trong 3 mục phía trên để mở bảng tính tương ứng.
+            </p>
+          ` : ''}
 
-          <!-- Group 3: Truyền dịch duy trì Holliday–Segar (4–2–1) -->
-          <div class="space-y-2">
+          <!-- Tab 1: Truyền dịch duy trì Holliday–Segar (4–2–1) -->
+          ${doseCalcState.activeTab === 'fluid' ? `
+          <div class="space-y-2 pt-1">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">3. Truyền dịch duy trì Holliday–Segar (4–2–1)</h3>
+              <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">1. Truyền dịch duy trì Holliday–Segar (4–2–1)</h3>
               <div class="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
                 ${[80, 100, 120].map((pct) => `
                   <button type="button" data-fluid-pct="${pct}"
@@ -9432,6 +10019,59 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
               </p>
             ` : '<p class="text-xs text-slate-400 italic">Vui lòng nhập cân nặng (kg) ở trên để tính tốc độ dịch truyền.</p>'}
           </div>
+          ` : ''}
+
+          <!-- Tab 2: Hạ sốt – Giảm đau -->
+          ${doseCalcState.activeTab === 'fever' ? `
+          <div class="space-y-2 pt-1">
+            <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">2. Hạ sốt – Giảm đau</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="p-3 rounded-xl border border-teal-200 bg-teal-50/40 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-900">Paracetamol</span>
+                  <span class="text-[11px] font-bold text-teal-800">${activeW > 0 ? `${paraMin}–${paraMax} mg/lần` : '—'}</span>
+                </div>
+                <div class="text-[11px] text-slate-600">10–15 mg/kg/lần • cách 4–6h • tối đa ${activeW > 0 ? `${paraDailyMax} mg/ngày` : '60 mg/kg/ngày (trần 4g)'}</div>
+                <div class="px-2.5 py-1.5 rounded-lg bg-white border border-teal-200 text-xs font-bold text-teal-900">
+                  Gợi ý gói (80/150/250/500mg): <span class="text-teal-700">${escapeHtml(paraSachet)}</span>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-xl border ${ibuBlocked ? 'border-red-300 bg-red-50/70' : 'border-slate-200 bg-white'} space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold ${ibuBlocked ? 'line-through text-slate-400' : 'text-slate-900'}">Ibuprofen</span>
+                  <span class="text-[11px] font-bold ${ibuBlocked ? 'line-through text-slate-400' : 'text-slate-800'}">${activeW > 0 ? `${ibuMin}–${ibuMax} mg/lần` : '—'}</span>
+                </div>
+                <div class="text-[11px] ${ibuBlocked ? 'line-through text-slate-400' : 'text-slate-600'}">5–10 mg/kg/lần • cách 6–8h • tối đa ${activeW > 0 ? `${ibuDailyMax} mg/ngày` : '40 mg/kg/ngày (trần 1,2g)'}</div>
+                <div class="px-2.5 py-1.5 rounded-lg ${ibuBlocked ? 'bg-red-600 text-white font-bold' : 'bg-amber-50 border border-amber-200 text-amber-900 font-medium'} text-[11px]">
+                  ${ibuBlocked ? '⛔ ' : '⚠️ '}Chống chỉ định nếu nghi SXH / trẻ &lt; 6 tháng / mất nước${isDengueRisk ? ' (Ca đang nghi/theo dõi SXH)' : (isUnder6m ? ' (Trẻ < 6 tháng)' : '')}
+                </div>
+              </div>
+            </div>
+          </div>
+          ` : ''}
+
+          <!-- Tab 3: Kháng sinh thường dùng tại Khoa Nhi -->
+          ${doseCalcState.activeTab === 'abx' ? `
+          <div class="space-y-2 pt-1">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">3. Kháng sinh thường dùng tại Khoa Nhi</h3>
+              <div class="flex items-center gap-1.5">
+                ${doseCalcState.editingAbx ? `
+                  <button id="btn-add-ped-abx" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100">+ Thêm thuốc</button>
+                  <button id="btn-reset-ped-abx" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">Mặc định</button>
+                ` : ''}
+                <button id="btn-toggle-edit-abx" type="button"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${doseCalcState.editingAbx ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                  ${doseCalcState.editingAbx ? '✓ Lưu danh mục' : '✏️ Sửa liều & chế phẩm'}
+                </button>
+              </div>
+            </div>
+            <div class="space-y-2">
+              ${abxCardsHtml}
+            </div>
+          </div>
+          ` : ''}
         `;
       }
 
@@ -9445,6 +10085,13 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
 
       if (doseCalcBody) {
         doseCalcBody.addEventListener('click', (e) => {
+          const tabBtn = e.target.closest('[data-dose-tab]');
+          if (tabBtn) {
+            const tabKey = tabBtn.getAttribute('data-dose-tab');
+            doseCalcState.activeTab = (doseCalcState.activeTab === tabKey) ? '' : tabKey;
+            renderDoseCalcModal();
+            return;
+          }
           const wBtn = e.target.closest('[data-dose-wmode]');
           if (wBtn && !wBtn.disabled) {
             doseCalcState.weightMode = wBtn.getAttribute('data-dose-wmode');
