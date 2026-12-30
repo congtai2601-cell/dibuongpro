@@ -1064,17 +1064,17 @@
         },
         {
           key: 'crp', label: 'CRP', unit: 'mg/L',
-          regex: /(?:Phản ứng\s+CRP|\bCRP\b)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          regex: /(?:(?:Định\s+lượng\s+|Phản\s+ứng\s+)?\bCRP\b)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
           isAbnormal: (v) => v > 10
         },
         {
           key: 'ast', label: 'AST', unit: 'U/L',
-          regex: /(?:\bAST\b|\bSGOT\b|\bGOT\b)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          regex: /(?:(?:Đo\s+hoạt\s+độ\s+|Định\s+lượng\s+)?(?:\bAST\b|\bSGOT\b|\bGOT\b))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
           isAbnormal: (v) => v > 50
         },
         {
           key: 'alt', label: 'ALT', unit: 'U/L',
-          regex: /(?:\bALT\b|\bSGPT\b|\bGPT\b)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          regex: /(?:(?:Đo\s+hoạt\s+độ\s+|Định\s+lượng\s+)?(?:\bALT\b|\bSGPT\b|\bGPT\b))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
           isAbnormal: (v) => v > 50
         }
       ];
@@ -1088,7 +1088,10 @@
 
       const INVASIVE_PROCEDURE_REGEX = /(chọc\s*dò|dịch\s*não\s*tủy|\bDNT\b|chọc\s*dịch|nội\s*soi|dẫn\s*lưu|đặt\s*(?:nội\s*khí\s*quản|nkq|catheter|ống\s*thông\s*tĩnh\s*mạch)|mở\s*khí\s*quản|phẫu\s*thuật|truyền\s*máu)/i;
 
-      const ANALYZER_NOISE_LINE_REGEX = /^(?:Số lượng hồng cầu|Huyết sắc tố|Hematocrit|MCV|MCH|MCHC|CHCM|CH|RDW|HDW|Số lượng bạch cầu|Đoạn trung tính|Lymphocyte|Monocyte|Đoạn ưa axit|Đoạn ưa bazơ|BASO%|EOS%|MONO%|NEU%|LYM%|LUC%|#NEUT|#LYMPH|#MONO|#EOS|#BASO|#LUC|Số lượng tiểu cầu|MPV|PDW|PCT|P-LCR|WBCP|Cellular HGB|Phản ứng CRP|CRP|AST|SGOT|ALT|SGPT|Ure|Creatinin|Glucose|Albumin|Protein|Bilirubin|Điện giải|Na\+|K\+|Cl-|Lactate|Procalcitonin)(?:\s|\(|:|$)/i;
+      const ANALYZER_NOISE_LINE_REGEX = /^(?:Đo hoạt độ|Định lượng|Số lượng hồng cầu|Huyết sắc tố|Hematocrit|MCV|MCH|MCHC|CHCM|CH|RDW|HDW|Số lượng bạch cầu|Đoạn trung tính|Lymphocyte|Monocyte|Đoạn ưa axit|Đoạn ưa bazơ|BASO%|EOS%|MONO%|NEU%|LYM%|LUC%|#NEUT|#LYMPH|#MONO|#EOS|#BASO|#LUC|Số lượng tiểu cầu|MPV|PDW|PCT|P-LCR|WBCP|Cellular HGB|Phản ứng CRP|CRP|AST|SGOT|ALT|SGPT|Ure|Creatinin|Glucose|Albumin|Protein|Bilirubin|Điện giải|Na\+|K\+|Cl-|Lactate|Procalcitonin)(?:\s|\(|\[|:|$)/i;
+
+      // Only genuinely redundant CBC analyzer sub-indices are auto-skipped; all other unrecognized labs ask the doctor first
+      const KNOWN_DISCARDABLE_ANALYZER_REGEX = /^(?:Số lượng hồng cầu|MCV|MCH|MCHC|CHCM|CH|RDW|HDW|Monocyte|Đoạn ưa axit|Đoạn ưa bazơ|BASO%|EOS%|MONO%|LUC%|#NEUT|#LYMPH|#MONO|#EOS|#BASO|#LUC|MPV|PDW|PCT|P-LCR|WBCP|Cellular HGB)(?:\s|\(|\[|:|$)/i;
 
       // --- WHO 2006 & 2007 Growth Standards LMS Tables (CN/tuổi, CC/tuổi, CN/CC) ---
       // Format: [key, L, M, S]
@@ -2933,6 +2936,8 @@
         const supportMedsSet = new Set();
         const clinicalSummary = [];
         const redFlagsSet = new Set();
+        const unknownLabs = [];
+        const unknownLabSeen = new Set();
 
         for (const item of timedLines) {
           const line = item.text;
@@ -3017,12 +3022,12 @@
 
           // 4c. Biochemistry (Men gan, Men thận, Men tim, Điện giải, Đông máu, Khí máu, Đường máu, Lactate, Ferritin)
           if (!matchedAnyLab) {
-            const biochemRegex = /^(?:(?:Định lượng\s+)?(?:GGT|Gamma\s*GT|Bilirubin\s*(?:toàn phần|trực tiếp|gián tiếp|TP|TT)|Albumin|Protein\s*toàn\s*phần|Amylase|Lipase|NH3|Amoniac|Ure(?:a)?|Creatinin(?:e)?|eGFR|Acid\s*uric|Troponin\s*[IT]?|hs[\-\s]?Tn[IT]|CK[\-\s]?MB|CK\b|CPK\b|NT[\-\s]?proBNP|BNP\b|LDH\b|Na\+?|Natri|K\+?|Kali|Cl\-?|Clo|Ca(?:2\+)?|Calci(?:\s*ion)?|Mg\b|Magie|Glucose\s*(?:máu)?|Đường\s*(?:máu|huyết)|HbA1c|Lactate|Fibrinogen|D[\-\s]?dimer|Ferritin|PT\b|TQ\b|INR\b|aPTT|TCK\b|pCO2|pO2|HCO3|BE\b|SaO2))\s*(?:\([^)]*\))?\s*[:=]\s*([<>≤≥]?\s*\d+(?:[.,]\d+)?[^\n]*)$/i;
+            const biochemRegex = /^(?:(?:Định\s+lượng|Đo\s+hoạt\s+độ)\s+)?(?:GGT|Gamma\s*GT|Bilirubin\s*(?:toàn phần|trực tiếp|gián tiếp|TP|TT)|Albumin|Protein\s*toàn\s*phần|Amylase|Lipase|NH3|Amoniac|Ure(?:a)?|Creatinin(?:e)?|eGFR|Acid\s*uric|Troponin\s*[IT]?|hs[\-\s]?Tn[IT]|CK[\-\s]?MB|CK\b|CPK\b|NT[\-\s]?proBNP|BNP\b|LDH\b|Na\+?|Natri|K\+?|Kali|Cl\-?|Clo|Ca(?:2\+)?|Calci(?:\s*ion)?|Mg\b|Magie|Glucose\s*(?:máu)?|Đường\s*(?:máu|huyết)|HbA1c|Lactate|Fibrinogen|D[\-\s]?dimer|Ferritin|PT\b|TQ\b|INR\b|aPTT|TCK\b|pCO2|pO2|HCO3|BE\b|SaO2)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]\s*([<>≤≥]?\s*\d+(?:[.,]\d+)?[^\n]*)$/i;
             const bm = line.match(biochemRegex);
             if (bm) {
               const bKey = timeKey || '_';
               if (!biochemGroups.has(bKey)) biochemGroups.set(bKey, { time: timeKey, items: [] });
-              const cleanedB = line.replace(/^Định lượng\s+/i, '').replace(/\s{2,}/g, ' ').trim();
+              const cleanedB = line.replace(/^(?:Định\s+lượng|Đo\s+hoạt\s+độ)\s+/i, '').replace(/\s*\[[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim();
               const bg = biochemGroups.get(bKey);
               if (!bg.items.includes(cleanedB)) bg.items.push(cleanedB);
               matchedAnyLab = true;
@@ -3062,10 +3067,28 @@
             }
           }
 
-          // 7. Clinical summary: strictly exclude pure lab/analyzer/imaging/procedure/med lines
+          // 7. Clinical summary & Ask-Doctor-First capture for unrecognized labs
           const isPureMed = /^(?:Điều trị|Thuốc|Y lệnh|Toa)\s*[:\-]/i.test(line);
-          if (!matchedAnyLab && !isPureLabOrImagingLine(line) && !isPureMed) {
-            clinicalSummary.push(line);
+          if (!matchedAnyLab) {
+            if (isPureLabOrImagingLine(line)) {
+              const isSectionHeaderOnly = /^(?:CLS|XN|Xét nghiệm|CTM|Sinh hóa|CĐHA)\s*[:\-]?\s*$/i.test(line);
+              const isKnownDiscardable = KNOWN_DISCARDABLE_ANALYZER_REGEX.test(line);
+              if (!isSectionHeaderOnly && !isKnownDiscardable) {
+                const cleanedUnknown = line.replace(/\s{2,}/g, ' ').trim();
+                const uFp = normalizeLineFingerprint(`${timeKey}|${cleanedUnknown}`);
+                if (cleanedUnknown && !unknownLabSeen.has(uFp)) {
+                  unknownLabSeen.add(uFp);
+                  unknownLabs.push({
+                    dateKey: block.dateKey,
+                    dateLabel: block.dateLabel,
+                    time: timeKey,
+                    text: cleanedUnknown
+                  });
+                }
+              }
+            } else if (!isPureMed) {
+              clinicalSummary.push(line);
+            }
           }
         }
 
@@ -3115,6 +3138,7 @@
           labSamples,
           rbcMeta: Object.keys(rbcMeta).length > 0 ? rbcMeta : undefined,
           imaging,
+          unknownLabs,
           antibiotics: Array.from(antibioticsMap.values()),
           supportMeds: Array.from(supportMedsSet)
         };
@@ -3169,7 +3193,8 @@
             labs: mergedLabs,
             labSamples: mergedSamples,
             rbcMeta: incomingDay.rbcMeta ? { ...(oldDay.rbcMeta || {}), ...incomingDay.rbcMeta } : oldDay.rbcMeta,
-            imaging: mergedImaging
+            imaging: mergedImaging,
+            unknownLabs: [...(oldDay.unknownLabs || []), ...(incomingDay.unknownLabs || [])]
           }
         };
       }
@@ -3838,7 +3863,12 @@
                 combinedMergedDays.push({
                   dateKey: dayObj.dateKey,
                   dateLabel: dayObj.dateLabel,
-                  addedLinesCount: (dayObj.clinicalSummary || []).length + Object.keys(dayObj.labs || {}).length,
+                  addedLinesCount: (dayObj.clinicalSummary || []).length + Object.keys(dayObj.labs || {}).length + (dayObj.imaging || []).length,
+                  freshLines: [
+                    ...(dayObj.clinicalSummary || []),
+                    ...Object.entries(dayObj.labs || {}).map(([k, v]) => `${k.toUpperCase()}: ${v}`),
+                    ...(dayObj.imaging || [])
+                  ],
                   isClinicalMerge: true,
                   summarized: dayObj
                 });
@@ -7597,11 +7627,19 @@
           `;
         });
 
-        result.mergedDays.forEach((md) => {
+        (result.mergedDays || []).forEach((md) => {
+          const freshArr = Array.isArray(md.freshLines) ? md.freshLines : [];
+          const sumObj = md.summarized || {};
+          const fallbackBits = [];
+          const sumLabs = Object.entries(sumObj.labs || {}).map(([k, v]) => `${k.toUpperCase()}: ${v}`).join(', ');
+          if (sumLabs) fallbackBits.push(`CLS: ${sumLabs}`);
+          if (Array.isArray(sumObj.imaging) && sumObj.imaging.length) fallbackBits.push(sumObj.imaging.join(' | '));
+          if (Array.isArray(sumObj.clinicalSummary) && sumObj.clinicalSummary.length) fallbackBits.push(sumObj.clinicalSummary.join(' | '));
+          const previewText = freshArr.length > 0 ? freshArr.join(' | ') : fallbackBits.join(' • ');
           html += `
             <div class="p-2.5 rounded-lg bg-blue-50/60 border border-blue-100 space-y-1">
-              <div class="font-bold text-blue-800">↻ Gộp thêm ${md.addedLinesCount} dòng mới vào ngày ${escapeHtml(md.dateLabel)}</div>
-              <div class="text-slate-700">${escapeHtml(md.freshLines.join(' | '))}</div>
+              <div class="font-bold text-blue-800">↻ Gộp thêm ${md.addedLinesCount || freshArr.length || 0} mục mới vào ngày ${escapeHtml(md.dateLabel || '')}</div>
+              ${previewText ? `<div class="text-slate-700">${escapeHtml(previewText)}</div>` : ''}
             </div>
           `;
         });
@@ -7612,6 +7650,50 @@
             <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700">
               <div class="font-bold text-slate-800 mb-1">📋 Chẩn đoán phát hiện (${result.diagnosisHistory.length} mốc):</div>
               <div class="text-[11px]">${result.diagnosisHistory.map((d) => `${escapeHtml(d.dateLabel.slice(0, 5))}: <strong>${escapeHtml(d.full)}</strong>`).join(' → ')}</div>
+            </div>
+          `;
+        }
+
+        // Ask-doctor-first confirmation for unrecognized labs (NEVER silently discard unknown labs)
+        const unknownItems = [];
+        const unknownPreviewSeen = new Set();
+        const collectUnknownFromDay = (dayObj) => {
+          if (!dayObj || !Array.isArray(dayObj.unknownLabs)) return;
+          dayObj.unknownLabs.forEach((u) => {
+            const k = `${u.dateKey || dayObj.dateKey}|${u.time || ''}|${normalizeLineFingerprint(u.text)}`;
+            if (!unknownPreviewSeen.has(k)) {
+              unknownPreviewSeen.add(k);
+              unknownItems.push({
+                dateKey: u.dateKey || dayObj.dateKey,
+                dateLabel: u.dateLabel || dayObj.dateLabel,
+                time: u.time || '',
+                text: u.text
+              });
+            }
+          });
+        };
+        (result.newDays || []).forEach(collectUnknownFromDay);
+        (result.mergedDays || []).forEach((md) => collectUnknownFromDay(md.summarized));
+        result.unknownLabCandidates = unknownItems;
+
+        if (unknownItems.length > 0) {
+          html += `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-bold text-amber-900 text-xs">❓ Phát hiện ${unknownItems.length} xét nghiệm chưa nhận diện — chọn để giữ lại vào CLS (bỏ tích để lọc bỏ):</div>
+                <div class="flex items-center gap-1.5">
+                  <button type="button" id="btn-unknown-labs-all" class="px-2 py-0.5 rounded bg-amber-200/80 hover:bg-amber-300 text-amber-950 text-[11px] font-bold">Chọn tất cả</button>
+                  <button type="button" id="btn-unknown-labs-none" class="px-2 py-0.5 rounded bg-white border border-amber-300 hover:bg-amber-100 text-amber-900 text-[11px] font-bold">Bỏ chọn</button>
+                </div>
+              </div>
+              <div class="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                ${unknownItems.map((u, idx) => `
+                  <label class="flex items-start gap-2 cursor-pointer text-xs text-amber-950 bg-white/80 rounded-lg px-2.5 py-1.5 border border-amber-200/80">
+                    <input type="checkbox" class="chk-confirm-unknown-lab mt-0.5 w-4 h-4 rounded border-amber-400 text-teal-600 focus:ring-teal-500" data-unknown-idx="${idx}" checked>
+                    <span class="leading-snug"><span class="font-bold text-amber-800">${escapeHtml((u.dateLabel || '').slice(0, 5))}${u.time ? ' ' + escapeHtml(u.time) : ''}</span> · ${escapeHtml(u.text)}</span>
+                  </label>
+                `).join('')}
+              </div>
             </div>
           `;
         }
@@ -7638,6 +7720,18 @@
         }
 
         details.innerHTML = html;
+        const btnAll = document.getElementById('btn-unknown-labs-all');
+        const btnNone = document.getElementById('btn-unknown-labs-none');
+        if (btnAll) {
+          btnAll.addEventListener('click', () => {
+            details.querySelectorAll('.chk-confirm-unknown-lab').forEach((c) => { c.checked = true; });
+          });
+        }
+        if (btnNone) {
+          btnNone.addEventListener('click', () => {
+            details.querySelectorAll('.chk-confirm-unknown-lab').forEach((c) => { c.checked = false; });
+          });
+        }
       }
 
       // --- Daily Quick Entry Modal Controller ---
@@ -8487,6 +8581,29 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
         pendingIngestResult.newDays.forEach((nd) => {
           patient.days.push(nd);
         });
+
+        // Keep only unknown labs explicitly confirmed by the doctor (unchecked ones are discarded)
+        const unknownCandidates = pendingIngestResult.unknownLabCandidates || [];
+        if (unknownCandidates.length > 0) {
+          const checkedIdxs = new Set(
+            Array.from(document.querySelectorAll('.chk-confirm-unknown-lab:checked'))
+              .map((el) => Number(el.dataset.unknownIdx))
+          );
+          unknownCandidates.forEach((u, idx) => {
+            if (!checkedIdxs.has(idx)) return;
+            const targetDay = patient.days.find((d) => d.dateKey === u.dateKey);
+            if (!targetDay) return;
+            targetDay.imaging = targetDay.imaging || [];
+            const formatted = `${u.time ? u.time + ' · ' : ''}XN khác: ${u.text}`;
+            const fp = normalizeLineFingerprint(formatted);
+            const seen = new Set(targetDay.imaging.map(normalizeLineFingerprint));
+            if (!seen.has(fp)) {
+              targetDay.imaging.push(formatted);
+            }
+          });
+        }
+        // Clean temporary unknownLabs arrays before saving to storage/Sheet
+        patient.days.forEach((d) => { if (d && d.unknownLabs) delete d.unknownLabs; });
 
         patient.days.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
 
