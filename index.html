@@ -773,6 +773,22 @@
           </button>
         </div>
 
+        <!-- Layer 1 Security: Apps Script Access Key -->
+        <div class="p-3 rounded-xl bg-amber-50/80 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div>
+            <div class="font-bold text-amber-900 flex items-center gap-1.5">
+              <i data-lucide="shield-check" class="w-4 h-4 text-amber-600"></i>
+              <span>Bảo mật Lớp 1: Mã truy cập khoa</span>
+            </div>
+            <div class="text-[11px] text-amber-800 mt-0.5">Mật khẩu kiểm tra trực tiếp trên Google Apps Script (không lưu cứng trong mã nguồn web).</div>
+          </div>
+          <button id="btn-lock-app" type="button"
+            class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-white text-amber-900 border border-amber-300 hover:bg-amber-100 transition">
+            <i data-lucide="lock" class="w-3.5 h-3.5"></i>
+            <span>Khóa / Đổi mã</span>
+          </button>
+        </div>
+
         <!-- Auto-link Export for Google Sites / Fresh Devices -->
         <div class="p-3 rounded-xl bg-teal-50/80 border border-teal-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div>
@@ -810,6 +826,42 @@
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
+  <!-- Layer 1 Security: Department Access Key Lock Screen -->
+  <div id="auth-lock-overlay" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-900/75 backdrop-blur-md p-4">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-sm p-6 space-y-4 animate-fade-in">
+      <div class="flex flex-col items-center text-center">
+        <div class="w-12 h-12 rounded-2xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-700 mb-3">
+          <i data-lucide="lock" class="w-6 h-6"></i>
+        </div>
+        <h2 class="text-lg font-extrabold text-slate-900 tracking-tight">Đi Buồng Pro — Khoa Nhi</h2>
+        <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+          Nhập <strong>mã truy cập khoa</strong> để mở khóa và đồng bộ dữ liệu Google Sheet.
+        </p>
+      </div>
+
+      <div class="space-y-2">
+        <div class="relative">
+          <input id="input-auth-key" type="password" autocomplete="current-password" placeholder="Nhập mã truy cập..."
+            class="w-full pl-3.5 pr-10 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500">
+          <button id="btn-toggle-auth-eye" type="button" aria-label="Hiện/ẩn mật khẩu"
+            class="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700">
+            <i data-lucide="eye" class="w-4 h-4"></i>
+          </button>
+        </div>
+        <div id="auth-lock-error" class="hidden text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2"></div>
+      </div>
+
+      <button id="btn-auth-unlock" type="button"
+        class="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-sm transition">
+        <i data-lucide="unlock" class="w-4 h-4"></i>
+        <span>Mở khóa &amp; Đồng bộ</span>
+      </button>
+
+      <p class="text-[11px] text-center text-slate-400 leading-snug">
+        Mật khẩu được kiểm tra trực tiếp trên Google Apps Script và lưu cục bộ trên máy này.
+      </p>
+    </div>
+  </div>
   <script>
     (function () {
       'use strict';
@@ -2022,8 +2074,15 @@
       const SYNC_CONFIG_KEY = 'di_buong_pro_sync_cfg_v1';
       const MY_ROOMS_KEY = 'di_buong_pro_my_rooms_v1';
       const GAS_SCRIPT_TEMPLATE = [
-        '// Đi Buồng Pro — Google Apps Script v2 (1 Bệnh nhân = 1 Dòng, chống ghi đè 10 BS)',
+        '// Đi Buồng Pro — Google Apps Script v2 (1 BN = 1 Dòng + Khóa bảo mật Lớp 1)',
+        'var ACCESS_KEY = "DOI-MA-KHOA-TAI-DAY"; // Đổi thành mật khẩu riêng của khoa (chỉ nằm trong Apps Script)',
         'var SHEET_NAME = "BenhNhan";',
+        '',
+        'function isAuthorized_(key) {',
+        '  var expected = String(ACCESS_KEY || "").trim();',
+        '  if (!expected) return false;',
+        '  return String(key || "").trim() === expected;',
+        '}',
         'var HEADERS = ["id", "room", "name", "status", "updated_by", "updated_at", "deleted", "json_data"];',
         '',
         'function getPatientsSheet_() {',
@@ -2065,7 +2124,11 @@
         '  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);',
         '}',
         '',
-        'function doGet() {',
+        'function doGet(e) {',
+        '  var reqKey = (e && e.parameter && e.parameter.key) ? String(e.parameter.key).trim() : "";',
+        '  if (!isAuthorized_(reqKey)) {',
+        '    return jsonOut_({ ok: false, error: "UNAUTHORIZED", message: "Sai mã truy cập khoa" });',
+        '  }',
         '  var sh = getPatientsSheet_();',
         '  var lastRow = sh.getLastRow();',
         '  var patients = [];',
@@ -2103,6 +2166,9 @@
         '  try {',
         '    var sh = getPatientsSheet_();',
         '    var payload = JSON.parse((e && e.postData && e.postData.contents) ? e.postData.contents : "{}");',
+        '    if (!isAuthorized_(payload.key)) {',
+        '      return jsonOut_({ ok: false, error: "UNAUTHORIZED", message: "Sai mã truy cập khoa" });',
+        '    }',
         '    var action = payload.action || (Array.isArray(payload.patients) ? "sync_all" : "");',
         '    var doctorName = String(payload.doctorName || "").trim();',
         '    var now = Date.now();',
@@ -2185,9 +2251,10 @@
       let syncConfig = {
         url: '',
         doctorName: '',
+        accessKey: '',
         autoSync: true,
         lastSyncedAt: null,
-        status: 'offline' // 'offline' | 'synced' | 'syncing' | 'error'
+        status: 'offline' // 'offline' | 'synced' | 'syncing' | 'error' | 'unauthorized'
       };
       let autoSyncTimer = null;
       const dirtyPatientIds = new Set();
@@ -2202,7 +2269,7 @@
         if (bakedUrl) {
           syncConfig.url = bakedUrl;
           syncConfig.autoSync = true;
-          syncConfig.status = 'synced';
+          syncConfig.status = 'unauthorized';
         }
         try {
           const raw = localStorage.getItem(SYNC_CONFIG_KEY);
@@ -2210,9 +2277,10 @@
             const cfg = JSON.parse(raw);
             syncConfig.url = (!cfg.url || cfg.url === 'https://script.google.com/macros/s/AKfycbwWIyz8OhQsbdT5-pOOmnMFe5zi3s19P7R17G_JulQb3QLAHryrbwSnnnljsz8g3dXEfw/exec') ? (bakedUrl || '') : cfg.url;
             syncConfig.doctorName = cfg.doctorName || '';
+            syncConfig.accessKey = cfg.accessKey || '';
             syncConfig.autoSync = cfg.autoSync !== false;
             syncConfig.lastSyncedAt = cfg.lastSyncedAt || null;
-            syncConfig.status = syncConfig.url ? 'synced' : 'offline';
+            syncConfig.status = syncConfig.url ? (syncConfig.accessKey ? 'synced' : 'unauthorized') : 'offline';
           }
         } catch (e) {}
 
@@ -2258,6 +2326,7 @@
           localStorage.setItem(SYNC_CONFIG_KEY, JSON.stringify({
             url: syncConfig.url,
             doctorName: syncConfig.doctorName || '',
+            accessKey: syncConfig.accessKey || '',
             autoSync: syncConfig.autoSync,
             lastSyncedAt: syncConfig.lastSyncedAt
           }));
@@ -2319,6 +2388,48 @@
         }
       }
 
+      function showLockScreen(errMsg = '') {
+        const overlay = document.getElementById('auth-lock-overlay');
+        const errEl = document.getElementById('auth-lock-error');
+        const inputEl = document.getElementById('input-auth-key');
+        if (!overlay) return;
+        overlay.classList.remove('hidden');
+        overlay.classList.add('flex');
+        if (errEl) {
+          if (errMsg) {
+            errEl.textContent = errMsg;
+            errEl.classList.remove('hidden');
+          } else {
+            errEl.textContent = '';
+            errEl.classList.add('hidden');
+          }
+        }
+        if (inputEl) {
+          setTimeout(() => inputEl.focus(), 60);
+        }
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function hideLockScreen() {
+        const overlay = document.getElementById('auth-lock-overlay');
+        const errEl = document.getElementById('auth-lock-error');
+        if (!overlay) return;
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+        if (errEl) {
+          errEl.textContent = '';
+          errEl.classList.add('hidden');
+        }
+      }
+
+      function handleUnauthorized(msg = 'Mã truy cập chưa đúng hoặc đã bị đổi. Vui lòng nhập lại.') {
+        syncConfig.accessKey = '';
+        syncConfig.status = 'unauthorized';
+        saveSyncConfig();
+        updateSyncUI();
+        showLockScreen(msg);
+      }
+
       function updateSyncUI() {
         const dot = document.getElementById('sync-status-dot');
         const label = document.getElementById('sync-btn-label');
@@ -2332,6 +2443,10 @@
             dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0';
             label.textContent = 'Đang đồng bộ...';
             btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border border-amber-200 bg-amber-50 text-amber-800 transition';
+          } else if (syncConfig.status === 'unauthorized') {
+            dot.className = 'w-2 h-2 rounded-full bg-amber-500 shrink-0';
+            label.textContent = 'Đang khóa';
+            btn.className = 'inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-900 transition';
           } else if (syncConfig.status === 'error') {
             dot.className = 'w-2 h-2 rounded-full bg-red-500 shrink-0';
             label.textContent = 'Lỗi đồng bộ';
@@ -2360,6 +2475,12 @@
             badgeEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 shrink-0';
             badgeEl.textContent = 'Đang đồng bộ';
             discBtn.classList.remove('hidden');
+          } else if (syncConfig.status === 'unauthorized') {
+            titleEl.textContent = 'Chưa mở khóa bằng mã truy cập khoa';
+            subEl.textContent = 'Nhập đúng mã truy cập để đồng bộ dữ liệu từ Google Sheet.';
+            badgeEl.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 shrink-0';
+            badgeEl.textContent = 'Đang khóa';
+            discBtn.classList.remove('hidden');
           } else if (syncConfig.status === 'error') {
             titleEl.textContent = 'Không thể kết nối tới Link đồng bộ';
             subEl.textContent = 'Kiểm tra lại kết nối mạng hoặc quyền "Bất kỳ ai (Anyone)" khi triển khai Apps Script.';
@@ -2381,10 +2502,27 @@
           if (!silent) showToast('Vui lòng dán và lưu Link đồng bộ trước', 'error');
           return;
         }
+        if (!syncConfig.accessKey) {
+          if (!silent) showToast('Vui lòng nhập mã truy cập khoa để đồng bộ', 'error');
+          showLockScreen('Nhập mã truy cập khoa để đẩy dữ liệu lên Google Sheet.');
+          return;
+        }
         syncConfig.status = 'syncing';
         updateSyncUI();
         try {
           const doctorName = (syncConfig.doctorName || '').trim();
+          const accessKey = (syncConfig.accessKey || '').trim();
+          const checkPostAuth = async (res) => {
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            try {
+              const j = await res.json();
+              if (j && j.error === 'UNAUTHORIZED') {
+                handleUnauthorized();
+                return false;
+              }
+            } catch (e) {}
+            return true;
+          };
           // Nếu tự động đẩy và có các BN cụ thể bị sửa/xóa -> gửi riêng từng dòng để KHÔNG ghi đè BS khác
           if (silent && (dirtyPatientIds.size > 0 || deletedPatientIds.size > 0)) {
             const delList = Array.from(deletedPatientIds);
@@ -2392,9 +2530,9 @@
               const res = await fetch(syncConfig.url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ action: 'delete_patient', id: delId, doctorName })
+                body: JSON.stringify({ action: 'delete_patient', key: accessKey, id: delId, doctorName })
               });
-              if (!res.ok) throw new Error('HTTP ' + res.status);
+              if (!(await checkPostAuth(res))) return;
               deletedPatientIds.delete(delId);
             }
             const dirtyList = Array.from(dirtyPatientIds);
@@ -2407,15 +2545,16 @@
               const res = await fetch(syncConfig.url, {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-                body: JSON.stringify({ action: 'upsert_patient', patient: p, doctorName })
+                body: JSON.stringify({ action: 'upsert_patient', key: accessKey, patient: p, doctorName })
               });
-              if (!res.ok) throw new Error('HTTP ' + res.status);
+              if (!(await checkPostAuth(res))) return;
               dirtyPatientIds.delete(pid);
             }
           } else {
             // Đẩy đồng bộ toàn bộ (trên Apps Script v2 sẽ tự gộp thông minh từng dòng theo updatedAt)
             const payload = {
               action: 'sync_all',
+              key: accessKey,
               doctorName,
               patients: state.patients,
               updatedAt: state.updatedAt || Date.now()
@@ -2425,7 +2564,7 @@
               headers: { 'Content-Type': 'text/plain;charset=utf-8' },
               body: JSON.stringify(payload)
             });
-            if (!res.ok) throw new Error('HTTP ' + res.status);
+            if (!(await checkPostAuth(res))) return;
             dirtyPatientIds.clear();
             deletedPatientIds.clear();
           }
@@ -2446,12 +2585,23 @@
           if (!silent) showToast('Vui lòng dán và lưu Link đồng bộ trước', 'error');
           return;
         }
+        if (!syncConfig.accessKey) {
+          if (!silent) showToast('Vui lòng nhập mã truy cập khoa để mở khóa', 'error');
+          showLockScreen();
+          return { ok: false, error: 'NO_KEY' };
+        }
         syncConfig.status = 'syncing';
         updateSyncUI();
         try {
-          const res = await fetch(syncConfig.url + (syncConfig.url.includes('?') ? '&' : '?') + '_t=' + Date.now());
+          const sep = syncConfig.url.includes('?') ? '&' : '?';
+          const fetchUrl = `${syncConfig.url}${sep}key=${encodeURIComponent(syncConfig.accessKey.trim())}&_t=${Date.now()}`;
+          const res = await fetch(fetchUrl);
           if (!res.ok) throw new Error('HTTP ' + res.status);
           const data = await res.json();
+          if (data && data.error === 'UNAUTHORIZED') {
+            handleUnauthorized();
+            return { ok: false, error: 'UNAUTHORIZED' };
+          }
           if (data && Array.isArray(data.patients)) {
             const remoteUpdated = data.updatedAt || 0;
             if (data.mode === 'rows_v2') {
@@ -2503,10 +2653,12 @@
           syncConfig.lastSyncedAt = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
           saveSyncConfig();
           updateSyncUI();
+          return { ok: true };
         } catch (err) {
           syncConfig.status = 'error';
           updateSyncUI();
           if (!silent) showToast('Không thể tải từ Cloud. Kiểm tra link Apps Script hoặc kết nối mạng.', 'error');
+          return { ok: false, error: 'NETWORK' };
         }
       }
 
@@ -8376,8 +8528,80 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
         showToast('Đã tải di_buong_pro_auto_sync.html! Đưa file này lên Netlify hoặc Google Sites là tự động liên kết mỗi lần mở.');
       });
 
+      // Layer 1 Security: Lock screen event handlers
+      const btnLockApp = document.getElementById('btn-lock-app');
+      if (btnLockApp) {
+        btnLockApp.addEventListener('click', () => {
+          closeSyncModal();
+          handleUnauthorized('Đã khóa màn hình. Nhập lại mã truy cập khoa để tiếp tục.');
+        });
+      }
+
+      const authInput = document.getElementById('input-auth-key');
+      const authUnlockBtn = document.getElementById('btn-auth-unlock');
+      const authEyeBtn = document.getElementById('btn-toggle-auth-eye');
+      if (authEyeBtn && authInput) {
+        authEyeBtn.addEventListener('click', () => {
+          const isPwd = authInput.type === 'password';
+          authInput.type = isPwd ? 'text' : 'password';
+          authEyeBtn.innerHTML = isPwd
+            ? '<i data-lucide="eye-off" class="w-4 h-4"></i>'
+            : '<i data-lucide="eye" class="w-4 h-4"></i>';
+          if (window.lucide) window.lucide.createIcons();
+        });
+      }
+
+      async function submitUnlockKey() {
+        const entered = authInput ? authInput.value.trim() : '';
+        const errEl = document.getElementById('auth-lock-error');
+        if (!entered) {
+          if (errEl) {
+            errEl.textContent = 'Vui lòng nhập mã truy cập khoa.';
+            errEl.classList.remove('hidden');
+          }
+          if (authInput) authInput.focus();
+          return;
+        }
+        if (authUnlockBtn) {
+          authUnlockBtn.disabled = true;
+          authUnlockBtn.innerHTML = '<span>Đang kiểm tra...</span>';
+        }
+        if (errEl) errEl.classList.add('hidden');
+        syncConfig.accessKey = entered;
+        const result = await pullFromCloud(false, false);
+        if (authUnlockBtn) {
+          authUnlockBtn.disabled = false;
+          authUnlockBtn.innerHTML = '<i data-lucide="unlock" class="w-4 h-4"></i><span>Mở khóa &amp; Đồng bộ</span>';
+          if (window.lucide) window.lucide.createIcons();
+        }
+        if (result && result.ok) {
+          if (authInput) authInput.value = '';
+          hideLockScreen();
+          showToast('Mở khóa thành công!');
+        } else if (result && result.error === 'NETWORK') {
+          syncConfig.accessKey = '';
+          saveSyncConfig();
+          if (errEl) {
+            errEl.textContent = 'Không thể kết nối tới Google Apps Script. Kiểm tra mạng rồi thử lại.';
+            errEl.classList.remove('hidden');
+          }
+        }
+      }
+
+      if (authUnlockBtn) {
+        authUnlockBtn.addEventListener('click', submitUnlockKey);
+      }
+      if (authInput) {
+        authInput.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitUnlockKey();
+          }
+        });
+      }
+
       window.addEventListener('focus', () => {
-        if (syncConfig.url && syncConfig.autoSync) {
+        if (syncConfig.url && syncConfig.autoSync && syncConfig.accessKey) {
           pullFromCloud(true, false);
         }
       });
@@ -8386,8 +8610,12 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
       loadState();
       renderAll();
       updateSyncUI();
-      if (syncConfig.url && syncConfig.autoSync) {
-        pullFromCloud(true, false);
+      if (syncConfig.url) {
+        if (!syncConfig.accessKey) {
+          showLockScreen();
+        } else if (syncConfig.autoSync) {
+          pullFromCloud(true, false);
+        }
       }
     })();
   </script>
