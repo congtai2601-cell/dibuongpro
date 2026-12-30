@@ -177,16 +177,18 @@
             class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition">
         </div>
         <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500">
-            <span class="font-semibold text-slate-600">Phòng tôi khám hôm nay</span>
-            <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-300 px-1.5 py-0.5 rounded-md shrink-0" title="Phòng có bệnh nhân Sốt xuất huyết sẽ được đánh dấu màu vàng"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Có SXH</span>
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-[11px] font-semibold text-slate-600 truncate">Phòng tôi khám hôm nay</span>
+              <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-300 px-1.5 py-0.5 rounded-md shrink-0" title="Phòng có bệnh nhân Sốt xuất huyết đánh dấu màu vàng"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>SXH</span>
+            </div>
+            <button id="btn-toggle-room-collapse" type="button"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition shrink-0">
+              <span id="label-room-collapse">Thu gọn ▲</span>
+            </button>
           </div>
-          <div id="room-filter-bar" class="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scroll">
-            <!-- Room pills injected by JS -->
-          </div>
-          <div id="my-rooms-summary" class="hidden items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-teal-50 border border-teal-200 text-[11px] text-teal-900">
-            <span id="my-rooms-summary-text" class="font-semibold truncate"></span>
-            <button id="btn-clear-my-rooms" type="button" class="shrink-0 text-teal-700 hover:text-teal-950 font-bold underline">Tất cả</button>
+          <div id="room-filter-bar" class="flex flex-wrap items-center gap-1.5">
+            <!-- Auto-wrapping room grid or collapsed 1-row selected rooms injected by JS -->
           </div>
         </div>
       </div>
@@ -234,12 +236,12 @@
           <div class="flex items-center justify-between gap-2">
             <label for="input-admission-paste" class="text-xs font-bold text-teal-900 flex items-center gap-1.5">
               <i data-lucide="clipboard-paste" class="w-3.5 h-3.5 text-teal-600"></i>
-              <span>Dán Phiếu khám vào viện để tự điền nhanh</span>
+              <span>Dán Hồ sơ tổng hợp hoặc Phiếu vào viện để tự điền</span>
             </label>
             <button id="btn-clear-admission-paste" type="button" class="text-[11px] font-semibold text-slate-400 hover:text-slate-600 hidden">Xóa</button>
           </div>
           <textarea id="input-admission-paste" rows="2"
-            placeholder="Dán toàn bộ Phiếu khám bệnh vào viện từ HIS vào đây — app tự điền tuổi, giới, CN, CC, chẩn đoán, tiền sử &amp; khám bất thường..."
+            placeholder="Dán toàn bộ Hồ sơ tổng hợp hoặc Phiếu khám vào viện từ HIS — app tự điền thông tin, tiền sử, chẩn đoán mới nhất, diễn biến &amp; CLS..."
             class="w-full px-2.5 py-1.5 text-xs bg-white border border-teal-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 resize-y"></textarea>
           <div id="admission-parse-status" class="hidden text-[11px] text-teal-800 font-medium"></div>
 
@@ -302,25 +304,14 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-2">
-            <label for="input-diagnosis" class="block text-xs font-semibold text-slate-700 mb-1">Chẩn đoán chính & bệnh kèm</label>
-            <input id="input-diagnosis" type="text" placeholder="VD: Sốt xuất huyết Dengue có dấu hiệu cảnh báo"
-              class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
-          </div>
-          <div>
-            <label for="input-severity" class="block text-xs font-semibold text-slate-700 mb-1">Mức độ theo dõi</label>
-            <select id="input-severity"
-              class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
-              <option value="normal">Ổn định</option>
-              <option value="watch">Theo dõi sát</option>
-              <option value="critical">Nặng / Cấp cứu</option>
-            </select>
-          </div>
+        <div>
+          <label for="input-diagnosis" class="block text-xs font-semibold text-slate-700 mb-1">Chẩn đoán chính &amp; bệnh kèm</label>
+          <input id="input-diagnosis" type="text" placeholder="VD: Sốt xuất huyết Dengue có dấu hiệu cảnh báo"
+            class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
         </div>
 
         <div>
-          <label for="input-allergy" class="block text-xs font-semibold text-slate-700 mb-1">Dị ứng / Lưu ý đặc biệt</label>
+          <label for="input-allergy" class="block text-xs font-semibold text-slate-700 mb-1">Lưu ý / Tiền sử / Dị ứng</label>
           <input id="input-allergy" type="text" placeholder="VD: Dị ứng Amoxicillin, tiền sử sốt cao co giật..."
             class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
         </div>
@@ -2186,7 +2177,9 @@
         labDeleteMode: false,
         timelineDeleteMode: false,
         appendixPersonalized: false,
-        patientSortMode: 'newest'
+        patientSortMode: 'newest',
+        editingAllergyId: null,
+        roomFilterCollapsed: false
       };
 
       let syncConfig = {
@@ -3500,7 +3493,212 @@
         };
       }
 
+      function stripICDCodes(diagStr) {
+        if (!diagStr) return '';
+        return String(diagStr)
+          .replace(/\(\s*[A-Z]\d{2}(?:\.\d+)?\s*\)/gi, '')
+          .replace(/(?:^|[;,]\s*)[A-Z]\d{2}(?:\.\d+)?\s*[:\-–]\s*/gi, (m, offset) => (offset === 0 ? '' : '; '))
+          .replace(/\s*;\s*;+/g, '; ')
+          .replace(/\s+/g, ' ')
+          .replace(/^[;,:]+|[;,:]+$/g, '')
+          .trim();
+      }
+
+      function splitFullMedicalRecordBlocks(rawText) {
+        const text = String(rawText || '').replace(/\r\n/g, '\n');
+        const headerRe = /^\s*\*{3}\s*([^\n*]+?)\s*(?:\*{3})?\s*$/gm;
+        const matches = [];
+        let m;
+        while ((m = headerRe.exec(text)) !== null) {
+          matches.push({ title: m[1].trim().toUpperCase(), start: m.index, contentStart: m.index + m[0].length });
+        }
+        if (matches.length === 0) return { isFullRecord: false };
+
+        const blocks = {
+          isFullRecord: false,
+          patientInfo: '',
+          admissionExam: '',
+          allergySheet: '',
+          clinicalOrders: '',
+          labs: ''
+        };
+
+        for (let i = 0; i < matches.length; i++) {
+          const cur = matches[i];
+          const end = i + 1 < matches.length ? matches[i + 1].start : text.length;
+          const body = text.slice(cur.contentStart, end).trim();
+          const t = cur.title;
+
+          if (t.includes('THÔNG TIN BỆNH NHÂN')) {
+            blocks.patientInfo = body;
+            blocks.isFullRecord = true;
+          } else if (t.includes('KHÁM BỆNH VÀO VIỆN')) {
+            blocks.admissionExam = body;
+            blocks.isFullRecord = true;
+          } else if (t.includes('KHAI THÁC TIỀN SỬ DỊ ỨNG')) {
+            blocks.allergySheet = body;
+            blocks.isFullRecord = true;
+          } else if (t.includes('DIỄN BIẾN VÀ Y LỆNH')) {
+            blocks.clinicalOrders = '*** DIỄN BIẾN VÀ Y LỆNH THUỐC ***\n' + body;
+            blocks.isFullRecord = true;
+          } else if (t.includes('KẾT QUẢ XÉT NGHIỆM')) {
+            blocks.labs = '*** KẾT QUẢ XÉT NGHIỆM - THỦ THUẬT ***\n' + body;
+            blocks.isFullRecord = true;
+          }
+          // Explicitly ignore: PHIẾU NHẬN ĐỊNH, BIÊN BẢN HỘI CHẨN, PHẪU THUẬT/VẬT TƯ,
+          // GHI NHẬN CHĂM SÓC (bỏ qua PI & SpO2), PHIẾU BÀN GIAO, MỤC TIÊU CHĂM SÓC
+        }
+
+        // Only treat as multi-section Full Record if it contains clinical/lab or admin headers beyond standalone labs/orders
+        if (!blocks.patientInfo && !blocks.admissionExam && !blocks.allergySheet && !(blocks.clinicalOrders && blocks.labs)) {
+          const hasNursingOrAdmin = matches.some((x) =>
+            x.title.includes('GHI NHẬN CHĂM SÓC') ||
+            x.title.includes('PHIẾU NHẬN ĐỊNH') ||
+            x.title.includes('MỤC TIÊU CHĂM SÓC') ||
+            x.title.includes('PHIẾU BÀN GIAO')
+          );
+          if (!hasNursingOrAdmin) blocks.isFullRecord = false;
+        }
+        return blocks;
+      }
+
+      function extractAbnormalHistoryFromAllergySheet(allergySheetText) {
+        if (!allergySheetText) return [];
+        const items = [];
+        const lines = String(allergySheetText).split('\n');
+        for (const line of lines) {
+          const m = line.match(/^\s*\d+\.\s*([^:]+):\s*\[([^\]]+)\]/);
+          if (m) {
+            const label = m[1].trim();
+            const val = m[2].trim();
+            if (val && !/^không$/i.test(val) && !/^chưa/i.test(val)) {
+              items.push(`${label}: ${val}`);
+            }
+          }
+        }
+        return items;
+      }
+
+      function extractAbnormalHistoryFromClinicalNotes(clinicalText) {
+        if (!clinicalText) return [];
+        const items = [];
+        const lines = String(clinicalText).split('\n');
+        const isNormalFrag = (frag) => {
+          const c = String(frag || '').replace(/[.:;\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+          if (!c || c.length < 3) return true;
+          return /^(?:không\s*(?:dị\s*ứng|co\s*giật|bệnh\s*lý|có|rõ|bất\s*thường)|chưa\s*(?:ghi\s*nhận|phát\s*hiện)\s*(?:bệnh\s*lý|bất\s*thường|dị\s*ứng)?|bình\s*thường|khỏe\s*mạnh|bt)$/i.test(c);
+        };
+        for (const line of lines) {
+          const m = line.match(/^\s*(?:-\s*)?Tiền\s*sử\s*:\s*(.+)$/i);
+          if (!m) continue;
+          const rawVal = m[1].trim();
+          if (!rawVal) continue;
+          // If it contains detailed medical history (like endoscopy/dates/colons), keep whole cleaned line minus leading normal phrases
+          if (rawVal.includes(':') || /\d{1,2}\/\d{1,2}/.test(rawVal)) {
+            if (!isNormalFrag(rawVal)) items.push(rawVal);
+          } else {
+            const frags = rawVal.split(/[,;]+/).map((x) => x.trim()).filter((x) => x && !isNormalFrag(x));
+            if (frags.length > 0) items.push(frags.join(', '));
+          }
+        }
+        return items;
+      }
+
+      function mergeUniqueHistoryStrings(...lists) {
+        const out = [];
+        lists.flat().forEach((raw) => {
+          if (!raw) return;
+          String(raw).split(/\s*;\s*/).forEach((part) => {
+            const p = part.trim();
+            if (!p) return;
+            const low = p.toLowerCase();
+            if (!out.some((x) => x.toLowerCase() === low || x.toLowerCase().includes(low))) {
+              out.push(p);
+            }
+          });
+        });
+        return out.join('; ');
+      }
+
       function analyzeIncrementalIngest(patient, rawText, allowSameDayMerge) {
+        // Auto-detect Full HIS Medical Record (*** THÔNG TIN BỆNH NHÂN ***, *** DIỄN BIẾN ***, *** KẾT QUẢ XÉT NGHIỆM ***, *** GHI NHẬN CHĂM SÓC ***)
+        const fullBlocks = splitFullMedicalRecordBlocks(rawText);
+        if (fullBlocks.isFullRecord) {
+          const clinRes = fullBlocks.clinicalOrders
+            ? analyzeIncrementalIngest(patient, fullBlocks.clinicalOrders, allowSameDayMerge)
+            : null;
+
+          // Build intermediate patient state with clinical days so labs merge cleanly onto same dates
+          const tempDaysMap = new Map((patient.days || []).map((d) => [d.dateKey, { ...d }]));
+          if (clinRes) {
+            (clinRes.mergedDays || []).forEach((m) => tempDaysMap.set(m.dateKey, m.summarized));
+            (clinRes.newDays || []).forEach((d) => tempDaysMap.set(d.dateKey, d));
+          }
+          const tempPatient = { ...patient, days: Array.from(tempDaysMap.values()) };
+
+          const labRes = fullBlocks.labs
+            ? analyzeIncrementalIngest(tempPatient, fullBlocks.labs, true)
+            : null;
+
+          // Combine clinical + lab days cleanly against original patient.days
+          const origKeySet = new Set((patient.days || []).map((d) => d.dateKey));
+          const finalMap = new Map();
+          if (clinRes) {
+            (clinRes.mergedDays || []).forEach((m) => finalMap.set(m.dateKey, m.summarized));
+            (clinRes.newDays || []).forEach((d) => finalMap.set(d.dateKey, d));
+          }
+          if (labRes) {
+            (labRes.mergedDays || []).forEach((m) => finalMap.set(m.dateKey, m.summarized));
+            (labRes.newDays || []).forEach((d) => finalMap.set(d.dateKey, d));
+          }
+
+          const combinedNewDays = [];
+          const combinedMergedDays = [];
+          Array.from(finalMap.values())
+            .sort((a, b) => a.dateKey.localeCompare(b.dateKey))
+            .forEach((dayObj) => {
+              if (origKeySet.has(dayObj.dateKey)) {
+                combinedMergedDays.push({
+                  dateKey: dayObj.dateKey,
+                  dateLabel: dayObj.dateLabel,
+                  addedLinesCount: (dayObj.clinicalSummary || []).length + Object.keys(dayObj.labs || {}).length,
+                  isClinicalMerge: true,
+                  summarized: dayObj
+                });
+              } else {
+                combinedNewDays.push(dayObj);
+              }
+            });
+
+          // Clean ICD codes from diagnosisHistory
+          const diagHist = ((clinRes && clinRes.diagnosisHistory) || []).map((dh) => ({
+            ...dh,
+            full: stripICDCodes(dh.full)
+          }));
+
+          // Extract abnormal history from allergy sheet + clinical notes
+          const extraHist = mergeUniqueHistoryStrings(
+            extractAbnormalHistoryFromAllergySheet(fullBlocks.allergySheet),
+            extractAbnormalHistoryFromClinicalNotes(fullBlocks.clinicalOrders)
+          );
+
+          return {
+            totalDetected: combinedNewDays.length + combinedMergedDays.length,
+            isClinicalExport: true,
+            isFullMedicalRecord: true,
+            strippedServicesCount: (clinRes ? clinRes.strippedServicesCount : 0) || 0,
+            strippedProceduresCount: (labRes ? labRes.strippedProceduresCount : 0) || 0,
+            keptProceduresCount: (labRes ? labRes.keptProceduresCount : 0) || 0,
+            diagnosisHistory: diagHist,
+            dischargeRx: clinRes ? clinRes.dischargeRx : null,
+            extractedHistoryText: extraHist,
+            suggestedFeverOnset: (clinRes && clinRes.suggestedFeverOnset) || (labRes && labRes.suggestedFeverOnset) || null,
+            suggestedAllergy: extraHist ? { value: extraHist, source: 'Hồ sơ tổng hợp' } : ((clinRes && clinRes.suggestedAllergy) || null),
+            newDays: combinedNewDays,
+            mergedDays: combinedMergedDays,
+            skippedDates: Array.from(new Set([...(clinRes ? clinRes.skippedDates : []), ...(labRes ? labRes.skippedDates : [])]))
+          };
+        }
         if (isHISClinicalExport(rawText)) {
           const clin = parseHISClinicalOrders(rawText);
           const existingByKey = new Map((patient.days || []).map((d) => [d.dateKey, d]));
@@ -3808,10 +4006,22 @@
         lbl.textContent = map[state.patientSortMode || 'newest'] || 'Mới nhất';
       }
 
-      function renderRoomFilters() {
-        const bar = document.getElementById('room-filter-bar');
+      function getRoomStatsList() {
         const rooms = Array.from(new Set(state.patients.map((p) => p.room).filter(Boolean)))
           .sort(compareRoomsAsc);
+        return rooms.map((r) => {
+          const roomPts = state.patients.filter((p) => p.room === r);
+          const dengueCount = roomPts.filter((p) => p.isDengue).length;
+          return { room: r, count: roomPts.length, dengueCount };
+        });
+      }
+
+      function renderRoomFilters() {
+        const bar = document.getElementById('room-filter-bar');
+        const collapseLabel = document.getElementById('label-room-collapse');
+        const stats = getRoomStatsList();
+        const rooms = stats.map((st) => st.room);
+        const statsByRoom = new Map(stats.map((st) => [st.room, st]));
 
         if (Array.isArray(state.selectedRooms)) {
           const valid = state.selectedRooms.filter((r) => rooms.includes(r));
@@ -3823,24 +4033,45 @@
           state.selectedRooms = [];
         }
 
-        const isAllActive = state.selectedRooms.length === 0;
-        const pills = [
-          { value: 'ALL', label: `Tất cả (${state.patients.length})`, kind: 'all', dengueCount: 0 },
-          ...rooms.map((r) => {
-            const roomPts = state.patients.filter((p) => p.room === r);
-            const dengueCount = roomPts.filter((p) => p.isDengue).length;
-            return {
-              value: r,
-              label: `${r} (${roomPts.length})`,
-              kind: 'room',
-              dengueCount
-            };
-          })
-        ];
+        const isCollapsed = Boolean(state.roomFilterCollapsed);
+        if (collapseLabel) {
+          collapseLabel.textContent = isCollapsed
+            ? (state.selectedRooms.length > 0 ? `Chọn phòng (${state.selectedRooms.length}) ▼` : 'Mở rộng ▼')
+            : 'Thu gọn ▲';
+        }
 
-        bar.innerHTML = pills.map((pill) => {
-          const active = pill.kind === 'all' ? isAllActive : state.selectedRooms.includes(pill.value);
-          const hasDengue = pill.kind === 'room' && pill.dengueCount > 0;
+        // Collapsed: show ONLY 1 compact row of selected rooms (or Tất cả)
+        if (isCollapsed) {
+          if (state.selectedRooms.length === 0) {
+            const sxhRoomCount = stats.filter((st) => st.dengueCount > 0).length;
+            bar.innerHTML = `
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-600 text-white">Tất cả (${state.patients.length} BN)</span>
+              ${sxhRoomCount > 0 ? `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-300"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>${sxhRoomCount} phòng SXH</span>` : ''}
+            `;
+          } else {
+            const sortedSel = [...state.selectedRooms].sort(compareRoomsAsc);
+            bar.innerHTML = sortedSel.map((r) => {
+              const st = statsByRoom.get(r) || { count: 0, dengueCount: 0 };
+              const hasDengue = st.dengueCount > 0;
+              const cls = hasDengue
+                ? 'bg-amber-500 text-white border-amber-600 hover:bg-amber-600'
+                : 'bg-teal-600 text-white border-teal-600 hover:bg-teal-700';
+              const dot = hasDengue ? '<span class="w-1.5 h-1.5 rounded-full bg-white mr-1"></span>' : '';
+              return `<button type="button" data-room-filter="${escapeHtml(r)}" title="Bấm để bỏ lọc phòng ${escapeHtml(r)}" class="inline-flex items-center px-2 py-1 rounded-lg text-xs font-semibold border transition ${cls}">${dot}${escapeHtml(r)} (${st.count}) <span class="ml-1 opacity-80">×</span></button>`;
+            }).join('') + `<button type="button" data-room-filter="ALL" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-teal-700 hover:bg-slate-100 transition">Tất cả</button>`;
+          }
+          return;
+        }
+
+        // Expanded: auto-wrapping grid of ALL rooms (no horizontal scroll!)
+        const isAllActive = state.selectedRooms.length === 0;
+        const allCls = isAllActive
+          ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
+          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+
+        const roomButtons = stats.map((st) => {
+          const active = state.selectedRooms.includes(st.room);
+          const hasDengue = st.dengueCount > 0;
           let cls = '';
           if (hasDengue) {
             cls = active
@@ -3849,32 +4080,19 @@
           } else {
             cls = active
               ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
-              : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
           }
-          const prefix = (pill.kind === 'room' && active) ? '✓ ' : '';
           const dotHtml = hasDengue
-            ? `<span class="inline-block w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-amber-500'} mr-1 align-middle"></span>`
+            ? `<span class="inline-block w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-amber-500'} mr-1"></span>`
             : '';
+          const checkHtml = active ? '✓ ' : '';
           const titleAttr = hasDengue
-            ? ` title="Phòng ${escapeHtml(pill.value)} có ${pill.dengueCount} bệnh nhân Sốt xuất huyết"`
+            ? ` title="Phòng ${escapeHtml(st.room)} có ${st.dengueCount} BN Sốt xuất huyết"`
             : '';
-          return `<button type="button" data-room-filter="${escapeHtml(pill.value)}"${titleAttr} class="shrink-0 inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${cls}">${dotHtml}${prefix}${escapeHtml(pill.label)}</button>`;
+          return `<button type="button" data-room-filter="${escapeHtml(st.room)}"${titleAttr} class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${cls}">${dotHtml}${checkHtml}${escapeHtml(st.room)} (${st.count})</button>`;
         }).join('');
 
-        // Update "Phòng tôi khám hôm nay" compact summary bar
-        const summaryBox = document.getElementById('my-rooms-summary');
-        const summaryText = document.getElementById('my-rooms-summary-text');
-        if (summaryBox && summaryText) {
-          if (state.selectedRooms.length > 0) {
-            const matchedCount = state.patients.filter((p) => state.selectedRooms.includes(p.room)).length;
-            summaryText.textContent = `🩺 Đang lọc ${state.selectedRooms.length} phòng: ${[...state.selectedRooms].sort(compareRoomsAsc).join(', ')} (${matchedCount} BN)`;
-            summaryBox.classList.remove('hidden');
-            summaryBox.classList.add('flex');
-          } else {
-            summaryBox.classList.add('hidden');
-            summaryBox.classList.remove('flex');
-          }
-        }
+        bar.innerHTML = `<button type="button" data-room-filter="ALL" class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${allCls}">Tất cả (${state.patients.length})</button>${roomButtons}`;
       }
 
       function renderPatientList() {
@@ -4941,12 +5159,43 @@
             ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Theo dõi sát</span>'
             : '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700">Ổn định</span>';
 
-        const allergyBanner = patient.allergy && !/^không/i.test(patient.allergy.trim())
-          ? `<div class="mt-2.5 px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-center gap-2">
-               <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 text-red-600"></i>
-               <span>Lưu ý / Dị ứng: ${escapeHtml(patient.allergy)}</span>
+        const hasAllergyText = Boolean(patient.allergy && !/^không\s*(?:có|rõ)?$/i.test(patient.allergy.trim()));
+        const isEditingAllergy = state.editingAllergyId === patient.id;
+        const allergyBanner = isEditingAllergy
+          ? `<div class="mt-2.5 p-2.5 rounded-xl bg-red-50/90 border border-red-300 space-y-2">
+               <div class="flex items-center justify-between gap-2">
+                 <label for="input-inline-allergy" class="text-[11px] font-bold text-red-900 flex items-center gap-1.5">
+                   <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-red-600"></i>
+                   <span>Sửa Lưu ý / Tiền sử / Dị ứng</span>
+                 </label>
+                 <button id="btn-cancel-inline-allergy" type="button" class="text-[11px] font-semibold text-slate-500 hover:text-slate-700">Hủy</button>
+               </div>
+               <div class="flex items-start gap-2">
+                 <textarea id="input-inline-allergy" rows="2" placeholder="VD: Dị ứng Amoxicillin; tiền sử loét dạ dày, sốt cao co giật..."
+                   class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-red-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-400 resize-none">${escapeHtml(patient.allergy || '')}</textarea>
+                 <button id="btn-save-inline-allergy" type="button"
+                   class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-red-600 text-white hover:bg-red-700 transition shadow-xs">Lưu</button>
+               </div>
              </div>`
-          : '';
+          : hasAllergyText
+            ? `<div class="mt-2.5 px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-start justify-between gap-2">
+                 <div class="flex items-start gap-2 min-w-0">
+                   <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 text-red-600 mt-0.5"></i>
+                   <span class="break-words">Lưu ý / Tiền sử: ${escapeHtml(patient.allergy)}</span>
+                 </div>
+                 <button id="btn-edit-inline-allergy" type="button" title="Chỉnh sửa lưu ý / tiền sử / dị ứng"
+                   class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-red-700 bg-white/80 border border-red-200 hover:bg-red-100 transition">
+                   <i data-lucide="pencil" class="w-3 h-3"></i>
+                   <span>Sửa</span>
+                 </button>
+               </div>`
+            : `<div class="mt-2 flex items-center">
+                 <button id="btn-edit-inline-allergy" type="button"
+                   class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 hover:text-red-700 px-2.5 py-1 rounded-lg border border-dashed border-slate-200 hover:border-red-300 hover:bg-red-50/50 transition">
+                   <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-slate-400"></i>
+                   <span>+ Thêm lưu ý / tiền sử / dị ứng</span>
+                 </button>
+               </div>`;
 
         const abHtml = abStats.length > 0
           ? abStats.map((ab) => `
@@ -6157,7 +6406,7 @@
         const actualW = parseFloat(patient.weight) || 0;
         const ageGroup = getDengueAgeGroup(patient.age);
         const feverInfo = computeFeverTimeline(patient.feverOnset, patient.feverOnsetPeriod, patient.feverOnsetExactTime);
-        const pl11 = computePL11Reference(patient);
+        const pl11 = lookupPhuLuc11Weight(patient.age, patient.sex, parseFloat(patient.height) || 0);
 
         const weightMeta = w > 0
           ? (selFluid.mode !== 'actual' && actualW > 0
@@ -6300,6 +6549,7 @@
 
       let pendingAdmissionFever = null;
       let pendingAdmissionExam = null;
+      let pendingAdmissionFullIngest = null;
 
       function parseAdmissionSheet(rawText) {
         const text = String(rawText || '').replace(/\r\n/g, '\n').trim();
@@ -6392,7 +6642,7 @@
         const isNormalHistory = (val) => {
           const c = String(val || '').replace(/[.,;:\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
           if (!c) return true;
-          return /^(?:chưa\s*(?:phát\s*hiện|ghi\s*nhận)\s*(?:bất\s*thường|bệnh\s*lý|dị\s*ứng|gì)?|không(?:\s*(?:có|rõ|hút|dị\s*ứng|bất\s*thường|bệnh\s*lý|phát\s*hiện\s*bất\s*thường|tiền\s*sử\s*dị\s*ứng))?|bình\s*thường|khỏe\s*mạnh|bt|ko|chưa\s*rõ)$/i.test(c);
+          return /^(?:tiền\s*sử\s*)?(?:chưa\s*(?:phát\s*hiện|ghi\s*nhận)\s*(?:bất\s*thường|bệnh\s*lý|dị\s*ứng|gì)?|không(?:\s*(?:có|rõ|hút|dị\s*ứng|bất\s*thường|bệnh\s*lý|phát\s*hiện\s*bất\s*thường|tiền\s*sử\s*dị\s*ứng))?|bình\s*thường|khỏe\s*mạnh|bt|ko|chưa\s*rõ)$/i.test(c);
         };
         const historySections = [
           { re: /^\s*-\s*Tiền\s*sử\s*dị\s*ứng\s*:/i, prefix: 'Dị ứng: ' },
@@ -6556,6 +6806,7 @@
       function resetAdmissionPasteUI() {
         pendingAdmissionFever = null;
         pendingAdmissionExam = null;
+        pendingAdmissionFullIngest = null;
         const ta = document.getElementById('input-admission-paste');
         if (ta) ta.value = '';
         const clr = document.getElementById('btn-clear-admission-paste');
@@ -6585,8 +6836,34 @@
         }
         if (clr) clr.classList.remove('hidden');
 
-        const parsed = parseAdmissionSheet(raw);
-        if (!parsed) return;
+        const fullBlocks = splitFullMedicalRecordBlocks(raw);
+        const adminSource = fullBlocks.isFullRecord
+          ? [fullBlocks.admissionExam, fullBlocks.patientInfo].filter(Boolean).join('\n')
+          : raw;
+        const parsed = parseAdmissionSheet(adminSource) || {};
+
+        // If full HIS medical record with clinical orders and/or labs, parse them right away!
+        let fullIngest = null;
+        if (fullBlocks.isFullRecord && (fullBlocks.clinicalOrders || fullBlocks.labs)) {
+          fullIngest = analyzeIncrementalIngest({ days: [] }, raw, true);
+          pendingAdmissionFullIngest = fullIngest;
+        } else {
+          pendingAdmissionFullIngest = null;
+        }
+
+        // Prioritize latest diagnosis from clinical progress (stripped of ICD codes)
+        let bestDiagnosis = parsed.diagnosis ? stripICDCodes(parsed.diagnosis) : '';
+        if (fullIngest && fullIngest.diagnosisHistory && fullIngest.diagnosisHistory.length > 0) {
+          const latestDh = fullIngest.diagnosisHistory[fullIngest.diagnosisHistory.length - 1];
+          if (latestDh && latestDh.full) bestDiagnosis = stripICDCodes(latestDh.full);
+        }
+
+        // Merge abnormal history from: admission/patientInfo + allergySheet + clinical progress notes
+        const mergedHistory = mergeUniqueHistoryStrings(
+          parsed.allergyOrHistory || '',
+          fullBlocks.isFullRecord ? extractAbnormalHistoryFromAllergySheet(fullBlocks.allergySheet) : [],
+          fullBlocks.isFullRecord ? extractAbnormalHistoryFromClinicalNotes(fullBlocks.clinicalOrders) : []
+        );
 
         const filledLabels = [];
         if (parsed.sex) {
@@ -6605,13 +6882,16 @@
           document.getElementById('input-height').value = parsed.height;
           filledLabels.push(`${parsed.height} cm`);
         }
-        if (parsed.diagnosis) {
-          document.getElementById('input-diagnosis').value = parsed.diagnosis;
-          filledLabels.push('Chẩn đoán');
+        if (bestDiagnosis) {
+          document.getElementById('input-diagnosis').value = bestDiagnosis;
+          filledLabels.push(fullIngest && fullIngest.diagnosisHistory && fullIngest.diagnosisHistory.length > 0 ? 'Chẩn đoán mới nhất' : 'Chẩn đoán');
         }
-        if (parsed.allergyOrHistory) {
-          document.getElementById('input-allergy').value = parsed.allergyOrHistory;
+        if (mergedHistory) {
+          document.getElementById('input-allergy').value = mergedHistory;
           filledLabels.push('Tiền sử/Dị ứng');
+        }
+        if (fullIngest && fullIngest.newDays && fullIngest.newDays.length > 0) {
+          filledLabels.push(`${fullIngest.newDays.length} ngày diễn biến & CLS`);
         }
 
         // Fever onset confirmation banner (strictly asks BS before applying)
@@ -6626,8 +6906,8 @@
           if (fc) fc.classList.add('hidden');
         }
 
-        // Abnormal admission exam preview -> will be added to Daily Clinical Timeline on save
-        if (parsed.abnormalExam) {
+        // Abnormal admission exam preview -> only show when NOT already covered by full clinical progress notes
+        if (parsed.abnormalExam && !(fullIngest && fullIngest.newDays && fullIngest.newDays.length > 0)) {
           pendingAdmissionExam = {
             dateKey: parsed.examDateKey,
             dateLabel: parsed.examDateLabel,
@@ -6651,7 +6931,8 @@
 
         if (st) {
           if (filledLabels.length > 0 || parsed.suggestedFever || parsed.abnormalExam) {
-            st.textContent = `✓ Đã tự điền: ${filledLabels.join(' • ') || 'thông tin khám'}. Mời nhập Tên BN và Phòng!`;
+            const prefix = fullIngest ? '✓ Hồ sơ tổng hợp' : '✓ Phiếu vào viện';
+            st.textContent = `${prefix}: ${filledLabels.join(' • ') || 'thông tin khám'}. Mời nhập Tên BN và Phòng!`;
             st.classList.remove('hidden');
           } else {
             st.textContent = 'Chưa nhận diện được trường nào từ đoạn dán — vui lòng kiểm tra lại định dạng phiếu.';
@@ -6679,7 +6960,6 @@
         document.getElementById('input-age').value = patientToEdit ? (patientToEdit.age || '') : '';
         document.getElementById('input-weight').value = patientToEdit && patientToEdit.weight ? patientToEdit.weight : '';
         document.getElementById('input-height').value = patientToEdit && patientToEdit.height ? patientToEdit.height : '';
-        document.getElementById('input-severity').value = patientToEdit ? (patientToEdit.severity || 'normal') : 'normal';
         document.getElementById('input-diagnosis').value = patientToEdit ? (patientToEdit.diagnosis || '') : '';
         document.getElementById('input-allergy').value = patientToEdit ? (patientToEdit.allergy || '') : '';
         document.getElementById('input-is-dengue').checked = Boolean(patientToEdit && patientToEdit.isDengue);
@@ -7067,7 +7347,7 @@
         const weight = weightRaw ? parseFloat(weightRaw) : null;
         const heightRaw = document.getElementById('input-height').value;
         const height = heightRaw ? parseFloat(heightRaw) : null;
-        const severity = document.getElementById('input-severity').value;
+        const severity = 'normal';
         const diagnosis = document.getElementById('input-diagnosis').value.trim();
         const allergy = document.getElementById('input-allergy').value.trim();
         const isDengue = document.getElementById('input-is-dengue').checked;
@@ -7097,7 +7377,6 @@
             existing.age = age;
             existing.weight = weight;
             existing.height = height;
-            existing.severity = severity;
             existing.diagnosis = diagnosis;
             existing.allergy = allergy;
             existing.isDengue = isDengue;
@@ -7134,7 +7413,13 @@
             dengueVitals: {},
             pocus: {},
             dischargeChecks: [],
+            diagnosisHistory: (pendingAdmissionFullIngest && pendingAdmissionFullIngest.diagnosisHistory) ? pendingAdmissionFullIngest.diagnosisHistory : [],
+            lastIngestAt: (pendingAdmissionFullIngest && pendingAdmissionFullIngest.newDays && pendingAdmissionFullIngest.newDays.length > 0) ? nowTs : null,
+            lastIngestBy: (pendingAdmissionFullIngest && pendingAdmissionFullIngest.newDays && pendingAdmissionFullIngest.newDays.length > 0) ? (syncConfig.doctorName || '').trim() : '',
             days: (() => {
+              if (pendingAdmissionFullIngest && pendingAdmissionFullIngest.newDays && pendingAdmissionFullIngest.newDays.length > 0) {
+                return pendingAdmissionFullIngest.newDays.slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+              }
               const chk = document.getElementById('chk-include-admission-exam');
               if (pendingAdmissionExam && pendingAdmissionExam.findings && (!chk || chk.checked)) {
                 return [{
@@ -7197,12 +7482,9 @@
         if (window.lucide) window.lucide.createIcons();
       });
 
-      document.getElementById('btn-clear-my-rooms').addEventListener('click', () => {
-        state.selectedRooms = [];
-        state.filterDengueOnly = false;
-        saveMyRoomsFilter();
+      document.getElementById('btn-toggle-room-collapse').addEventListener('click', () => {
+        state.roomFilterCollapsed = !state.roomFilterCollapsed;
         renderRoomFilters();
-        renderPatientList();
         if (window.lucide) window.lucide.createIcons();
       });
 
@@ -7214,6 +7496,7 @@
         state.selectedTimelineDates = [];
         state.labDeleteMode = false;
         state.timelineDeleteMode = false;
+        state.editingAllergyId = null;
         saveState();
         renderPatientList();
         renderPatientDetail();
@@ -7312,6 +7595,35 @@
             const hw = document.getElementById('input-height');
             if (hw) hw.focus();
           }, 80);
+          return;
+        }
+
+        if (e.target.closest('#btn-edit-inline-allergy')) {
+          state.editingAllergyId = patient.id;
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          const ta = document.getElementById('input-inline-allergy');
+          if (ta) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); }
+          return;
+        }
+
+        if (e.target.closest('#btn-cancel-inline-allergy')) {
+          state.editingAllergyId = null;
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+
+        if (e.target.closest('#btn-save-inline-allergy')) {
+          const ta = document.getElementById('input-inline-allergy');
+          if (ta) {
+            patient.allergy = ta.value.trim();
+            state.editingAllergyId = null;
+            saveState(false, patient.id);
+            renderPatientDetail();
+            if (window.lucide) window.lucide.createIcons();
+            showToast(patient.allergy ? 'Đã cập nhật Lưu ý / Tiền sử!' : 'Đã xóa Lưu ý / Tiền sử', patient.allergy ? 'success' : 'info');
+          }
           return;
         }
 
@@ -7671,9 +7983,12 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
         patient.days.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
 
         if (pendingIngestResult.diagnosisHistory && pendingIngestResult.diagnosisHistory.length > 0) {
-          patient.diagnosisHistory = pendingIngestResult.diagnosisHistory;
-          const latestDiag = pendingIngestResult.diagnosisHistory[pendingIngestResult.diagnosisHistory.length - 1];
-          if (latestDiag && latestDiag.full) patient.diagnosis = latestDiag.full;
+          patient.diagnosisHistory = pendingIngestResult.diagnosisHistory.map((dh) => ({ ...dh, full: stripICDCodes(dh.full) }));
+          const latestDiag = patient.diagnosisHistory[patient.diagnosisHistory.length - 1];
+          if (latestDiag && latestDiag.full) patient.diagnosis = stripICDCodes(latestDiag.full);
+        }
+        if (pendingIngestResult.extractedHistoryText) {
+          patient.allergy = mergeUniqueHistoryStrings(patient.allergy, pendingIngestResult.extractedHistoryText);
         }
         if (pendingIngestResult.dischargeRx) {
           patient.dischargeRx = pendingIngestResult.dischargeRx;
