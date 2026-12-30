@@ -206,6 +206,9 @@
             <span id="label-patient-sort">Mới nhất</span>
           </button>
         </div>
+        <div id="clinical-alert-filter-bar" class="px-3 py-1.5 border-b border-slate-100 bg-white flex flex-wrap items-center gap-1.5 text-[11px]">
+          <!-- Clinical alert filter chips injected by JS -->
+        </div>
         <div id="patient-list" class="divide-y divide-slate-100 max-h-[68vh] overflow-y-auto custom-scroll">
           <!-- Patient items injected by JS -->
         </div>
@@ -825,6 +828,26 @@
 
   <!-- Toast Container -->
   <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Modal 8: Pediatric 1-Tap Dose & Fluid Calculator -->
+  <div id="modal-dose-calc" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-2.5 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-white shrink-0">
+        <div class="min-w-0">
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900 flex items-center gap-2 truncate">
+            <span>🧮 Máy tính liều Nhi khoa &amp; Dịch truyền</span>
+          </h2>
+          <p id="dose-calc-patient-sub" class="text-[11px] text-slate-500 mt-0.5 truncate"></p>
+        </div>
+        <button id="btn-close-dose-calc" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 shrink-0">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div id="dose-calc-body" class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-4 flex-1 text-xs text-slate-700">
+        <!-- Rendered dynamically by JS -->
+      </div>
+    </div>
+  </div>
 
   <!-- Layer 1 Security: Department Access Key Lock Screen -->
   <div id="auth-lock-overlay" class="fixed inset-0 z-[90] hidden items-center justify-center bg-slate-900/75 backdrop-blur-md p-4">
@@ -2245,7 +2268,9 @@
         appendixPersonalized: false,
         patientSortMode: 'newest',
         editingAllergyId: null,
-        roomFilterCollapsed: false
+        roomFilterCollapsed: false,
+        whoGrowthExpanded: false,
+        clinicalAlertFilter: 'all' // 'all' | 'long_fever' | 'long_abx'
       };
 
       let syncConfig = {
@@ -4005,6 +4030,239 @@
         return Math.max(0, Math.round((e - s) / 86400000));
       }
 
+      // --- Pediatric Dose & Fluid Calculator Formulary (Editable & Saved Locally) ---
+      const PEDIATRIC_ABX_KEY = 'di_buong_pro_ped_abx_v1';
+
+      function getDefaultPediatricAntibiotics() {
+        return [
+          {
+            id: 'amox_std',
+            name: 'Amoxicillin / Amox-Clav (liều thường)',
+            minMgKgDay: 40,
+            maxMgKgDay: 50,
+            dosesPerDayText: '2–3',
+            defaultDiv: 2,
+            maxDailyMg: 3000,
+            note: 'Tính theo thành phần Amoxicillin • chia 2–3 lần/ngày',
+            allergyKeywords: ['penicillin', 'amoxicillin', 'amox', 'augmentin', 'imefed', 'midantin', 'iba-mentin', 'klamentin', 'beta-lactam', 'beta lactam'],
+            formulations: [
+              { name: 'Gói Imefed 250/31,25mg', strengthMg: 250, unit: 'gói', perVolMl: 0 },
+              { name: 'Gói Midantin 500/62,5mg', strengthMg: 500, unit: 'gói', perVolMl: 0 },
+              { name: 'Viên Iba-Mentin 1000/62,5mg', strengthMg: 1000, unit: 'viên', perVolMl: 0 }
+            ]
+          },
+          {
+            id: 'amox_high',
+            name: 'Amoxicillin / Amox-Clav (liều cao)',
+            minMgKgDay: 80,
+            maxMgKgDay: 90,
+            dosesPerDayText: '2–3',
+            defaultDiv: 2,
+            maxDailyMg: 3000,
+            note: 'Viêm phổi/viêm tai giữa nặng • tính theo Amoxicillin',
+            allergyKeywords: ['penicillin', 'amoxicillin', 'amox', 'augmentin', 'imefed', 'midantin', 'iba-mentin', 'klamentin', 'beta-lactam', 'beta lactam'],
+            formulations: [
+              { name: 'Gói Imefed 250/31,25mg', strengthMg: 250, unit: 'gói', perVolMl: 0 },
+              { name: 'Gói Midantin 500/62,5mg', strengthMg: 500, unit: 'gói', perVolMl: 0 },
+              { name: 'Viên Iba-Mentin 1000/62,5mg', strengthMg: 1000, unit: 'viên', perVolMl: 0 }
+            ]
+          },
+          {
+            id: 'cefuroxime_po',
+            name: 'Cefuroxime (uống)',
+            minMgKgDay: 20,
+            maxMgKgDay: 30,
+            dosesPerDayText: '2',
+            defaultDiv: 2,
+            maxDailyMg: 1000,
+            note: 'Uống sau ăn để tăng hấp thu • chia 2 lần/ngày',
+            allergyKeywords: ['cephalosporin', 'cefuroxim', 'zinnat', 'beta-lactam', 'beta lactam', 'penicillin'],
+            formulations: [
+              { name: 'Zinnat 125mg/5ml (Glaxo)', strengthMg: 125, unit: 'ml', perVolMl: 5 },
+              { name: 'Cefuroxime 125mg gói', strengthMg: 125, unit: 'gói', perVolMl: 0 },
+              { name: 'Cefuroxime 500mg viên', strengthMg: 500, unit: 'viên', perVolMl: 0 }
+            ]
+          },
+          {
+            id: 'ceftriaxone_iv',
+            name: 'Ceftriaxone (TM)',
+            minMgKgDay: 50,
+            maxMgKgDay: 100,
+            dosesPerDayText: '1–2',
+            defaultDiv: 1,
+            maxDailyMg: 4000,
+            note: 'Tiêm/truyền TM 1–2 lần/ngày • Viêm màng não: 100 mg/kg/ngày (trần 4 g/ngày)',
+            allergyKeywords: ['cephalosporin', 'ceftriaxon', 'rocephin', 'beta-lactam', 'beta lactam', 'penicillin'],
+            formulations: [
+              { name: 'Lọ 1g (1000mg)', strengthMg: 1000, unit: 'lọ', perVolMl: 0 }
+            ]
+          },
+          {
+            id: 'azithromycin_po',
+            name: 'Azithromycin (uống)',
+            minMgKgDay: 10,
+            maxMgKgDay: 12,
+            dosesPerDayText: '1',
+            defaultDiv: 1,
+            maxDailyMg: 500,
+            note: 'Uống 1 lần/ngày (thường dùng 3–5 ngày)',
+            allergyKeywords: ['azithromycin', 'macrolid', 'erythromycin', 'clarithromycin'],
+            formulations: [
+              { name: 'Gói 200mg', strengthMg: 200, unit: 'gói', perVolMl: 0 },
+              { name: 'Viên 250mg', strengthMg: 250, unit: 'viên', perVolMl: 0 },
+              { name: 'Viên 500mg', strengthMg: 500, unit: 'viên', perVolMl: 0 }
+            ]
+          },
+          {
+            id: 'cefixim_po',
+            name: 'Cefixim (uống)',
+            minMgKgDay: 8,
+            maxMgKgDay: 10,
+            dosesPerDayText: '1',
+            defaultDiv: 1,
+            maxDailyMg: 400,
+            note: 'Uống 1 lần/ngày (hoặc chia 2 lần)',
+            allergyKeywords: ['cephalosporin', 'cefixim', 'mecefix', 'beta-lactam', 'beta lactam', 'penicillin'],
+            formulations: [
+              { name: 'Gói Mecefix-B.E 75mg', strengthMg: 75, unit: 'gói', perVolMl: 0 },
+              { name: 'Gói Mecefix-B.E 250mg', strengthMg: 250, unit: 'gói', perVolMl: 0 }
+            ]
+          }
+        ];
+      }
+
+      function loadPediatricAntibiotics() {
+        try {
+          const raw = localStorage.getItem(PEDIATRIC_ABX_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (e) {}
+        return getDefaultPediatricAntibiotics();
+      }
+
+      function savePediatricAntibiotics(list) {
+        try {
+          localStorage.setItem(PEDIATRIC_ABX_KEY, JSON.stringify(list));
+        } catch (e) {}
+      }
+
+      let pediatricAbxList = loadPediatricAntibiotics();
+      let doseCalcState = {
+        weightMode: 'actual', // 'actual' | 'adjusted'
+        customWeight: '',
+        fluidPct: 100, // 80 | 100 | 120
+        editingAbx: false
+      };
+
+      function stripViAccentsForMatch(str) {
+        return String(str || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase();
+      }
+
+      function findAllergyConflict(allergyText, keywords) {
+        const norm = stripViAccentsForMatch(allergyText);
+        if (!norm || !Array.isArray(keywords)) return null;
+        for (const kw of keywords) {
+          const k = stripViAccentsForMatch(kw).trim();
+          if (k && norm.includes(k)) return kw;
+        }
+        return null;
+      }
+
+      function formatPracticalDoseAmount(val) {
+        const r = Math.round(val * 4) / 4; // quarter increments
+        if (Math.abs(r - Math.round(r)) < 0.01) return String(Math.round(r));
+        if (Math.abs(r * 2 - Math.round(r * 2)) < 0.01) return (Math.round(r * 2) / 2).toFixed(1).replace('.', ',');
+        return r.toFixed(2).replace(/0$/, '').replace('.', ',');
+      }
+
+      function suggestParaSachet(minDoseMg, maxDoseMg) {
+        const target = (minDoseMg + maxDoseMg) / 2;
+        const sizes = [80, 150, 250, 500];
+        const candidates = [];
+        sizes.forEach((sz) => {
+          [0.5, 1, 1.5, 2].forEach((qty) => {
+            const mg = sz * qty;
+            if (mg >= minDoseMg * 0.9 && mg <= maxDoseMg * 1.08 && mg <= 1000) {
+              const penalty = (qty === 0.5 || qty === 1.5) ? 18 : 0;
+              candidates.push({ sz, qty, mg, score: Math.abs(mg - target) + penalty });
+            }
+          });
+        });
+        if (candidates.length === 0) {
+          const bestSz = sizes.reduce((a, b) => (Math.abs(b - target) < Math.abs(a - target) ? b : a));
+          const qty = Math.max(0.5, Math.min(2, Math.round((target / bestSz) * 2) / 2));
+          return `${formatPracticalDoseAmount(qty)} gói ${bestSz} mg (${Math.round(qty * bestSz)} mg)`;
+        }
+        candidates.sort((a, b) => a.score - b.score);
+        const top = candidates[0];
+        return `${formatPracticalDoseAmount(top.qty)} gói ${top.sz} mg (${Math.round(top.mg)} mg)`;
+      }
+
+      function formatFormulationConversion(f, minPerDoseMg, maxPerDoseMg) {
+        const strength = parseFloat(f.strengthMg);
+        if (!strength || strength <= 0) return '';
+        const vol = parseFloat(f.perVolMl) || 0;
+        if (vol > 0) {
+          const minMl = (minPerDoseMg / strength) * vol;
+          const maxMl = (maxPerDoseMg / strength) * vol;
+          const sMin = minMl.toFixed(1).replace(/\.0$/, '').replace('.', ',');
+          const sMax = maxMl.toFixed(1).replace(/\.0$/, '').replace('.', ',');
+          return sMin === sMax ? `${sMin} ml/lần` : `${sMin}–${sMax} ml/lần`;
+        }
+        const minU = minPerDoseMg / strength;
+        const maxU = maxPerDoseMg / strength;
+        const sMin = formatPracticalDoseAmount(minU);
+        const sMax = formatPracticalDoseAmount(maxU);
+        const unit = f.unit || 'gói';
+        return sMin === sMax ? `${sMin} ${unit}/lần` : `${sMin}–${sMax} ${unit}/lần`;
+      }
+
+      function computeHollidaySegar421(weightKg, pct = 100) {
+        const w = parseFloat(weightKg);
+        if (!w || w <= 0) return null;
+        let baseMlH = 0;
+        if (w <= 10) baseMlH = 4 * w;
+        else if (w <= 20) baseMlH = 40 + 2 * (w - 10);
+        else baseMlH = Math.min(100, 60 + 1 * (w - 20));
+        const factor = (pct || 100) / 100;
+        const mlH = Math.min(120, baseMlH * factor);
+        const ml24 = Math.round(mlH * 24);
+        const drops20 = Math.round((mlH * 20) / 60);
+        const drops60 = Math.round(mlH);
+        return { baseMlH, mlH, ml24, drops20, drops60, capped: w > 60 };
+      }
+
+      function getClinicalAlertFlags(patient) {
+        if (!patient) return { longFever: false, feverDay: 0, longAbx: false, maxAbxDay: 0, isAbx7Plus: false, abxNames: [] };
+        let longFever = false;
+        let feverDay = 0;
+        if (!patient.isDengue && patient.feverOnset) {
+          const fi = computeFeverTimeline(patient.feverOnset, patient.feverOnsetPeriod, patient.feverOnsetExactTime);
+          if (fi && fi.illnessDay >= 5) {
+            longFever = true;
+            feverDay = fi.illnessDay;
+          }
+        }
+        const abStats = computeAntibioticStats(patient);
+        const activeLongAbx = abStats.filter((ab) => ab.category === 'abx' && ab.isActive && ab.dayCount >= 5);
+        let maxAbxDay = 0;
+        const abxNames = [];
+        activeLongAbx.forEach((ab) => {
+          if (ab.dayCount > maxAbxDay) maxAbxDay = ab.dayCount;
+          abxNames.push(`${ab.name} (N${ab.dayCount})`);
+        });
+        return {
+          longFever,
+          feverDay,
+          longAbx: activeLongAbx.length > 0,
+          maxAbxDay,
+          isAbx7Plus: maxAbxDay >= 7,
+          abxNames
+        };
+      }
+
       function computeAntibioticStats(patient) {
         const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
         const abMap = new Map();
@@ -4117,8 +4375,14 @@
       function getFilteredPatients() {
         const q = state.searchQuery.trim().toLowerCase();
         const selRooms = Array.isArray(state.selectedRooms) ? state.selectedRooms : [];
+        const alertFilter = state.clinicalAlertFilter || 'all';
         return state.patients.filter((p) => {
           if (selRooms.length > 0 && !selRooms.includes(p.room)) return false;
+          if (alertFilter !== 'all') {
+            const fl = getClinicalAlertFlags(p);
+            if (alertFilter === 'long_fever' && !fl.longFever) return false;
+            if (alertFilter === 'long_abx' && !fl.longAbx) return false;
+          }
           if (!q) return true;
           return (
             (p.name || '').toLowerCase().includes(q) ||
@@ -4247,8 +4511,35 @@
         bar.innerHTML = `<button type="button" data-room-filter="ALL" class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${allCls}">Tất cả (${state.patients.length})</button>${roomButtons}`;
       }
 
+      function renderClinicalAlertFilterBar() {
+        const bar = document.getElementById('clinical-alert-filter-bar');
+        if (!bar) return;
+        const selRooms = Array.isArray(state.selectedRooms) ? state.selectedRooms : [];
+        const basePts = selRooms.length > 0
+          ? state.patients.filter((p) => selRooms.includes(p.room))
+          : state.patients;
+        let feverCnt = 0;
+        let abxCnt = 0;
+        basePts.forEach((p) => {
+          const fl = getClinicalAlertFlags(p);
+          if (fl.longFever) feverCnt++;
+          if (fl.longAbx) abxCnt++;
+        });
+        const cur = state.clinicalAlertFilter || 'all';
+        const mkChip = (val, label, activeCls) => {
+          const isOn = cur === val;
+          return `<button type="button" data-alert-filter="${val}" class="px-2 py-0.5 rounded-full font-semibold border transition ${isOn ? activeCls : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${label}</button>`;
+        };
+        bar.innerHTML = [
+          mkChip('all', 'Tất cả', 'bg-slate-800 text-white border-slate-800'),
+          mkChip('long_fever', `🔥 Sốt ≥5N${feverCnt ? ` (${feverCnt})` : ''}`, 'bg-orange-600 text-white border-orange-600'),
+          mkChip('long_abx', `💊 KS ≥5N${abxCnt ? ` (${abxCnt})` : ''}`, 'bg-amber-600 text-white border-amber-600')
+        ].join('');
+      }
+
       function renderPatientList() {
         updatePatientSortButton();
+        renderClinicalAlertFilterBar();
         const listEl = document.getElementById('patient-list');
         const filtered = getFilteredPatients();
         document.getElementById('patient-count-badge').textContent = `${filtered.length} BN`;
@@ -4268,6 +4559,7 @@
           const dayCount = (p.days || []).length;
           const pendingTodos = (p.todos || []).filter((t) => !t.done).length;
           const feverInfo = p.feverOnset ? computeFeverTimeline(p.feverOnset, p.feverOnsetPeriod, p.feverOnsetExactTime) : null;
+          const alertFlags = getClinicalAlertFlags(p);
           const dcReady = p.isDengue && evaluateDengueDischarge(p).verdict === 'ready';
           const sevDot = p.severity === 'critical'
             ? 'bg-red-500'
@@ -4287,7 +4579,9 @@
                   <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(maskName(p.name))}</span>
                 </div>
                 <div class="flex items-center gap-1.5 shrink-0">
-                  ${p.handoffNote && p.handoffNote.trim() ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold" title="${escapeHtml(p.handoffNote)}">📌 Bàn giao</span>` : ''}
+                  ${p.handoffNote && p.handoffNote.trim() ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold" title="${escapeHtml(p.handoffNote)}">📌</span>` : ''}
+                  ${alertFlags.longFever ? `<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-bold" title="Sốt kéo dài ≥ 5 ngày">🔥 Sốt N${alertFlags.feverDay}</span>` : ''}
+                  ${alertFlags.longAbx ? `<span class="px-1.5 py-0.5 rounded ${alertFlags.isAbx7Plus ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'} text-[10px] font-bold" title="${escapeHtml(alertFlags.abxNames.join(', '))}">💊 KS N${alertFlags.maxAbxDay}</span>` : ''}
                   ${p.isDengue ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">SXH</span>' : ''}
                   <span class="w-2.5 h-2.5 rounded-full ${sevDot}"></span>
                 </div>
@@ -4579,27 +4873,47 @@
         const wfhTitle = who.wfh && who.wfh.mode ? who.wfh.mode : (who.isUnder5 ? 'CN / CC (WHZ)' : 'BMI / Tuổi (WHO ≥ 5t)');
         const wfhUnit = who.wfh && who.wfh.mode && who.wfh.mode.startsWith('BMI') ? 'kg/m²' : 'kg';
 
+        const whoExpanded = Boolean(state.whoGrowthExpanded);
+        const anthroPreview = computeDengueAnthropometrics(patient);
+        const whoSummaryBits = [];
+        if (who.wfa && who.wfa.label) whoSummaryBits.push(`CN/T: ${who.wfa.label}`);
+        if (who.wfh && who.wfh.label) whoSummaryBits.push(`${who.isUnder5 ? 'CN/CC' : 'BMI'}: ${who.wfh.label}`);
         const whoCard = `
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3.5 sm:p-4 space-y-2.5">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 sm:p-3.5 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2">
-                <i data-lucide="ruler" class="w-4 h-4 text-teal-600"></i>
-                <h3 class="text-xs sm:text-sm font-bold text-slate-900">Đánh giá tăng trưởng theo WHO (CN/tuổi • CC/tuổi • ${who.isUnder5 ? 'CN/CC' : 'BMI/tuổi'})</h3>
-              </div>
-              <button id="btn-edit-general-who" type="button"
-                class="text-[11px] font-semibold text-teal-700 hover:underline">
-                Cập nhật CN/CC
+              <button id="btn-toggle-who-growth" type="button" class="flex items-center gap-2 text-left min-w-0 flex-1 group">
+                <i data-lucide="ruler" class="w-4 h-4 text-teal-600 shrink-0"></i>
+                <span class="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-teal-700 transition">Đánh giá tăng trưởng WHO</span>
+                ${!whoExpanded && whoSummaryBits.length > 0 ? `<span class="hidden sm:inline text-[11px] text-slate-500 truncate">• ${escapeHtml(whoSummaryBits.join(' • '))}</span>` : ''}
               </button>
+              <div class="flex items-center gap-2 shrink-0">
+                ${whoExpanded ? `<button id="btn-edit-general-who" type="button" class="text-[11px] font-semibold text-teal-700 hover:underline">Cập nhật CN/CC</button>` : ''}
+                <button id="btn-toggle-who-growth-btn" type="button"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-50 border border-slate-200 text-slate-700 hover:bg-teal-50 hover:text-teal-800 hover:border-teal-200 transition">
+                  <span>${whoExpanded ? 'Thu gọn ▲' : 'Xem WHO ▼'}</span>
+                </button>
+              </div>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              ${renderWhoBox('CN / Tuổi (WAZ)', who.wfa, 'kg', 'Cần nhập Tuổi & Cân nặng (kg)')}
-              ${renderWhoBox('CC / Tuổi (HAZ)', who.hfa, 'cm', 'Cần nhập Tuổi & Chiều cao (cm)')}
-              ${renderWhoBox(wfhTitle, who.wfh, wfhUnit, 'Cần nhập đủ Cân nặng & Chiều cao')}
-            </div>
+            ${whoExpanded ? `
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                ${renderWhoBox('CN / Tuổi (WAZ)', who.wfa, 'kg', 'Cần nhập Tuổi & Cân nặng (kg)')}
+                ${renderWhoBox('CC / Tuổi (HAZ)', who.hfa, 'cm', 'Cần nhập Tuổi & Chiều cao (cm)')}
+                ${renderWhoBox(wfhTitle, who.wfh, wfhUnit, 'Cần nhập đủ Cân nặng & Chiều cao')}
+              </div>
+            ` : ''}
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="btn-open-dose-calc" type="button"
+              class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-xs transition">
+              <span>🧮 Tính liều &amp; Dịch</span>
+              ${patient.weight ? `<span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[11px] font-semibold">${escapeHtml(patient.weight)} kg</span>` : ''}
+              ${anthroPreview && anthroPreview.isOverweightOrObese ? `<span class="px-1.5 py-0.5 rounded-md bg-amber-300 text-amber-950 text-[10px] font-extrabold">Có CN HC</span>` : ''}
+            </button>
+            ${renderGinaHenButtonHtml(patient)}
           </div>
         `;
 
-        return `<div class="space-y-3">${feverCard}${whoCard}</div>`;
+        return `<div class="space-y-2.5">${feverCard}${whoCard}</div>`;
       }
 
       function renderDengueModuleHtml(patient) {
@@ -5612,8 +5926,33 @@
               })()}
             </div>
 
+            <!-- Smart Clinical Alert Reminders (Sốt ≥ 5 ngày / KS ≥ 5 ngày) -->
+            ${(() => {
+              const fl = getClinicalAlertFlags(patient);
+              if (!fl.longFever && !fl.longAbx) return '';
+              const items = [];
+              if (fl.longFever) {
+                items.push(`<div class="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-900"><span class="shrink-0">🔥</span><span><strong>Sốt ngày ${fl.feverDay} (≥ 5 ngày)</strong> — lưu ý đánh giá lại nguyên nhân, tầm soát SXH / Kawasaki / ổ nhiễm khuẩn sâu.</span></div>`);
+              }
+              if (fl.longAbx) {
+                const cls = fl.isAbx7Plus ? 'bg-red-50 border-red-200 text-red-900' : 'bg-amber-50 border-amber-200 text-amber-900';
+                items.push(`<div class="flex items-start gap-2 px-3.5 py-2.5 rounded-xl ${cls} border text-xs"><span class="shrink-0">💊</span><span><strong>KS đã dùng ${fl.maxAbxDay} ngày</strong> (${escapeHtml(fl.abxNames.join(', '))}) — cân nhắc đánh giá đáp ứng, chuyển đường uống hoặc ngưng.</span></div>`);
+              }
+              return `<div class="space-y-2">${items.join('')}</div>`;
+            })()}
+
             <!-- Dengue Mode Dedicated Panels -->
             ${renderDengueModuleHtml(patient)}
+            ${patient.isDengue ? `
+              <div class="flex flex-wrap items-center gap-2">
+                <button id="btn-open-dose-calc" type="button"
+                  class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-xs transition">
+                  <span>🧮 Tính liều &amp; Dịch</span>
+                  ${patient.weight ? `<span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[11px] font-semibold">${escapeHtml(patient.weight)} kg</span>` : ''}
+                </button>
+                ${renderGinaHenButtonHtml(patient)}
+              </div>
+            ` : ''}
 
             <!-- 2. Priority Section Immediately After Illness Day: Labs & Daily Progression -->
             <div class="grid grid-cols-1 xl:grid-cols-12 gap-4">
@@ -7741,6 +8080,23 @@
           return;
         }
 
+        if (e.target.closest('#btn-toggle-who-growth') || e.target.closest('#btn-toggle-who-growth-btn')) {
+          state.whoGrowthExpanded = !state.whoGrowthExpanded;
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+
+        if (e.target.closest('#btn-open-dose-calc')) {
+          openDoseCalcModal(patient);
+          return;
+        }
+
+        if (e.target.closest('#btn-open-gina-hen')) {
+          openGinaHenApp(patient);
+          return;
+        }
+
         if (e.target.closest('#btn-edit-general-who')) {
           openPatientModal(patient);
           setTimeout(() => {
@@ -8527,6 +8883,470 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
         setTimeout(() => URL.revokeObjectURL(a.href), 1500);
         showToast('Đã tải di_buong_pro_auto_sync.html! Đưa file này lên Netlify hoặc Google Sites là tự động liên kết mỗi lần mở.');
       });
+
+      // --- Clinical Alert Filter Chips Listener ---
+      const alertFilterBarEl = document.getElementById('clinical-alert-filter-bar');
+      if (alertFilterBarEl) {
+        alertFilterBarEl.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-alert-filter]');
+          if (!btn) return;
+          const val = btn.getAttribute('data-alert-filter') || 'all';
+          state.clinicalAlertFilter = val;
+          renderPatientList();
+          if (window.lucide) window.lucide.createIcons();
+        });
+      }
+
+      // --- Pediatric 1-Tap Dose & Fluid Calculator Modal ---
+      const doseCalcModal = document.getElementById('modal-dose-calc');
+      const doseCalcBody = document.getElementById('dose-calc-body');
+      const doseCalcSub = document.getElementById('dose-calc-patient-sub');
+      let doseCalcPatientId = null;
+
+      const HEN_HANDOFF_KEY = 'dibuong_to_hen_handoff_v1';
+
+      function getAsthmaHelperMeta(patient) {
+        if (!patient) return { show: false, isAsthmaMatch: false, ageMonths: null };
+        const ageMonths = parseAgeToMonths(patient.age);
+        const text = `${patient.diagnosis || ''} ${patient.allergyNote || ''} ${patient.chiefComplaint || ''}`;
+        const isAsthmaMatch = /(?:^|[\s,;(\/-])(hen|suyễn|khò\s*khè|wheez|co\s*thắt\s*phế\s*quản|viêm\s*tiểu\s*phế\s*quản|vtpq)/i.test(text);
+        const show = isAsthmaMatch || (ageMonths !== null && ageMonths <= 72);
+        return { show, isAsthmaMatch, ageMonths };
+      }
+
+      function renderGinaHenButtonHtml(patient) {
+        const meta = getAsthmaHelperMeta(patient);
+        if (!meta.show) return '';
+        const btnClass = meta.isAsthmaMatch
+          ? 'bg-sky-600 text-white hover:bg-sky-700 shadow-xs'
+          : 'bg-sky-50 text-sky-800 border border-sky-200 hover:bg-sky-100';
+        const badgeHtml = meta.isAsthmaMatch
+          ? '<span class="px-1.5 py-0.5 rounded-md bg-white/20 text-[10px] font-extrabold">Hen / Khò khè</span>'
+          : '';
+        return `
+          <button id="btn-open-gina-hen" type="button"
+            title="Mở GINA 2026 Hen trẻ ≤5 tuổi và tự điền sẵn thông tin bé"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition ${btnClass}">
+            <span>🫁 GINA Hen ≤5t</span>
+            ${badgeHtml}
+          </button>`;
+      }
+
+      function openGinaHenApp(patient) {
+        if (!patient) return;
+        const ageMonths = parseAgeToMonths(patient.age);
+        const payload = {
+          source: 'dibuongpro',
+          patientId: patient.id || '',
+          name: String(patient.name || '').trim(),
+          ageText: String(patient.age || '').trim(),
+          ageMonths: ageMonths !== null ? Math.round(ageMonths * 10) / 10 : null,
+          weight: String(patient.weight || '').trim(),
+          room: String(patient.room || '').trim(),
+          diagnosis: String(patient.diagnosis || '').trim(),
+          allergyNote: String(patient.allergyNote || '').trim(),
+          doctorName: (syncConfig && syncConfig.doctorName) ? String(syncConfig.doctorName).trim() : '',
+          ts: Date.now()
+        };
+        try {
+          localStorage.setItem(HEN_HANDOFF_KEY, JSON.stringify(payload));
+        } catch (err) {
+          console.warn('Could not save GINA Hen handoff payload:', err);
+        }
+        window.location.href = 'hen.html?from=dibuong';
+      }
+
+      function openDoseCalcModal(patient) {
+        if (!patient || !doseCalcModal) return;
+        doseCalcPatientId = patient.id;
+        const anthro = computeDengueAnthropometrics(patient);
+        doseCalcState.weightMode = (anthro && anthro.isOverweightOrObese) ? 'adjusted' : 'actual';
+        doseCalcState.customWeight = '';
+        doseCalcState.fluidPct = 100;
+        doseCalcState.editingAbx = false;
+        renderDoseCalcModal();
+        doseCalcModal.classList.remove('hidden');
+        doseCalcModal.classList.add('flex');
+        if (window.lucide) window.lucide.createIcons();
+      }
+
+      function closeDoseCalcModal() {
+        if (!doseCalcModal) return;
+        doseCalcModal.classList.add('hidden');
+        doseCalcModal.classList.remove('flex');
+      }
+
+      function renderDoseCalcModal() {
+        const patient = state.patients.find((p) => p.id === doseCalcPatientId) || getSelectedPatient();
+        if (!patient || !doseCalcBody) return;
+        const actualW = parseFloat(patient.weight) || 0;
+        const anthro = computeDengueAnthropometrics(patient);
+        const abw = anthro ? Number(anthro.abwFromP50.toFixed(1)) : 0;
+        const hasAbw = Boolean(anthro && anthro.isOverweightOrObese && abw > 0);
+        const months = parseAgeToMonths(patient.age);
+        const isDengueRisk = Boolean(patient.isDengue || /sốt xuất huyết|sot xuat huyet|dengue|\bsxh\b/i.test(patient.diagnosis || ''));
+        const isUnder6m = (months !== null && months < 6);
+        const ibuBlocked = isDengueRisk || isUnder6m;
+
+        let activeW = actualW;
+        if (doseCalcState.customWeight !== '' && parseFloat(doseCalcState.customWeight) > 0) {
+          activeW = parseFloat(doseCalcState.customWeight);
+        } else if (doseCalcState.weightMode === 'adjusted' && hasAbw) {
+          activeW = abw;
+        }
+
+        if (doseCalcSub) {
+          doseCalcSub.textContent = `${patient.room ? patient.room + ' • ' : ''}${patient.name || 'Bệnh nhân'} • ${patient.age || 'Chưa rõ tuổi'}${actualW ? ` • CN thực ${actualW} kg` : ''}${hasAbw ? ` • CN hiệu chỉnh ${abw} kg` : ''}`;
+        }
+
+        // Group 1: Antipyretics
+        const paraMin = activeW > 0 ? Math.min(1000, Math.round(activeW * 10)) : 0;
+        const paraMax = activeW > 0 ? Math.min(1000, Math.round(activeW * 15)) : 0;
+        const paraDailyMax = activeW > 0 ? Math.min(4000, Math.round(activeW * 60)) : 0;
+        const paraSachet = activeW > 0 ? suggestParaSachet(paraMin, paraMax) : '—';
+
+        const ibuMin = activeW > 0 ? Math.min(400, Math.round(activeW * 5)) : 0;
+        const ibuMax = activeW > 0 ? Math.min(400, Math.round(activeW * 10)) : 0;
+        const ibuDailyMax = activeW > 0 ? Math.min(1200, Math.round(activeW * 40)) : 0;
+
+        // Group 3: Holliday-Segar 4-2-1
+        const hs = computeHollidaySegar421(activeW, doseCalcState.fluidPct);
+
+        // Group 2: Antibiotics
+        const abxCardsHtml = pediatricAbxList.map((drug, idx) => {
+          const conflict = findAllergyConflict(patient.allergyNote, drug.allergyKeywords);
+          const minDay = activeW > 0 ? Math.min(drug.maxDailyMg || 99999, Math.round(activeW * drug.minMgKgDay)) : 0;
+          const maxDay = activeW > 0 ? Math.min(drug.maxDailyMg || 99999, Math.round(activeW * drug.maxMgKgDay)) : 0;
+          const div = Math.max(1, parseInt(drug.defaultDiv, 10) || 1);
+          const minDose = Math.round(minDay / div);
+          const maxDose = Math.round(maxDay / div);
+
+          if (doseCalcState.editingAbx) {
+            const formRows = (drug.formulations || []).map((f, fIdx) => `
+              <div class="grid grid-cols-12 gap-1.5 items-center bg-slate-50 p-1.5 rounded-lg border border-slate-200">
+                <input type="text" data-abx-f-name="${idx}:${fIdx}" value="${escapeHtml(f.name)}" placeholder="Tên chế phẩm"
+                  class="col-span-5 px-2 py-1 text-[11px] border border-slate-200 rounded bg-white">
+                <input type="number" step="any" data-abx-f-str="${idx}:${fIdx}" value="${escapeHtml(f.strengthMg)}" placeholder="mg"
+                  class="col-span-2 px-2 py-1 text-[11px] border border-slate-200 rounded bg-white" title="Hàm lượng (mg)">
+                <input type="text" data-abx-f-unit="${idx}:${fIdx}" value="${escapeHtml(f.unit || 'gói')}" placeholder="gói/viên/ml"
+                  class="col-span-2 px-2 py-1 text-[11px] border border-slate-200 rounded bg-white">
+                <input type="number" step="any" data-abx-f-vol="${idx}:${fIdx}" value="${escapeHtml(f.perVolMl || 0)}" placeholder="ml (0 nếu gói)"
+                  class="col-span-2 px-2 py-1 text-[11px] border border-slate-200 rounded bg-white" title="Thể tích (ml) nếu là siro, để 0 nếu là gói/viên">
+                <button type="button" data-del-abx-form="${idx}:${fIdx}" class="col-span-1 text-red-500 hover:text-red-700 font-bold text-center" title="Xóa chế phẩm">✕</button>
+              </div>
+            `).join('');
+
+            return `
+              <div class="p-3 rounded-xl border border-teal-200 bg-teal-50/30 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <input type="text" data-abx-field="name" data-abx-idx="${idx}" value="${escapeHtml(drug.name)}"
+                    class="flex-1 px-2.5 py-1 text-xs font-bold border border-slate-300 rounded-lg bg-white">
+                  <button type="button" data-del-abx="${idx}" class="px-2 py-1 rounded-lg text-[11px] font-semibold bg-red-50 text-red-700 border border-red-200 hover:bg-red-100">Xóa thuốc</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <label class="block"><span class="text-[10px] text-slate-500">Min (mg/kg/ng)</span>
+                    <input type="number" step="any" data-abx-field="minMgKgDay" data-abx-idx="${idx}" value="${drug.minMgKgDay}" class="w-full mt-0.5 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white"></label>
+                  <label class="block"><span class="text-[10px] text-slate-500">Max (mg/kg/ng)</span>
+                    <input type="number" step="any" data-abx-field="maxMgKgDay" data-abx-idx="${idx}" value="${drug.maxMgKgDay}" class="w-full mt-0.5 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white"></label>
+                  <label class="block"><span class="text-[10px] text-slate-500">Chia (lần/ng)</span>
+                    <input type="number" min="1" max="6" data-abx-field="defaultDiv" data-abx-idx="${idx}" value="${div}" class="w-full mt-0.5 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white"></label>
+                  <label class="block"><span class="text-[10px] text-slate-500">Trần (mg/ng)</span>
+                    <input type="number" step="any" data-abx-field="maxDailyMg" data-abx-idx="${idx}" value="${drug.maxDailyMg || 4000}" class="w-full mt-0.5 px-2 py-1 text-xs border border-slate-300 rounded-lg bg-white"></label>
+                </div>
+                <input type="text" data-abx-field="note" data-abx-idx="${idx}" value="${escapeHtml(drug.note || '')}" placeholder="Ghi chú cách dùng"
+                  class="w-full px-2.5 py-1 text-[11px] border border-slate-300 rounded-lg bg-white">
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-slate-600">Chế phẩm tại khoa (Tên • mg • Đơn vị • ml siro):</span>
+                    <button type="button" data-add-abx-form="${idx}" class="text-[11px] font-semibold text-teal-700 hover:underline">+ Thêm chế phẩm</button>
+                  </div>
+                  ${formRows}
+                </div>
+              </div>
+            `;
+          }
+
+          const formBadges = (drug.formulations || []).map((f) => {
+            const conv = activeW > 0 ? formatFormulationConversion(f, minDose, maxDose) : '';
+            return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-[11px] text-slate-800">
+              <span class="font-semibold">${escapeHtml(f.name)}</span>
+              ${conv ? `<span class="text-teal-700 font-bold">→ ${escapeHtml(conv)}</span>` : ''}
+            </span>`;
+          }).join('');
+
+          return `
+            <div class="p-3 rounded-xl border ${conflict ? 'border-red-300 bg-red-50/80' : 'border-slate-200 bg-white'} space-y-1.5">
+              ${conflict ? `
+                <div class="px-2.5 py-1 rounded-lg bg-red-600 text-white text-[11px] font-bold flex items-center gap-1.5">
+                  <span>⚠️ CẢNH BÁO DỊ ỨNG:</span>
+                  <span>Ô Lưu ý có ghi nhận liên quan "${escapeHtml(conflict)}"</span>
+                </div>
+              ` : ''}
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <div class="font-bold text-slate-900 text-xs sm:text-[13px]">${escapeHtml(drug.name)}</div>
+                  <div class="text-[11px] text-slate-500">${drug.minMgKgDay}–${drug.maxMgKgDay} mg/kg/ngày • chia ${escapeHtml(drug.dosesPerDayText || String(div))} lần • trần ${drug.maxDailyMg} mg/ngày</div>
+                </div>
+                ${activeW > 0 ? `
+                  <div class="text-right">
+                    <div class="text-xs font-extrabold text-teal-800">${minDay}–${maxDay} mg/ngày</div>
+                    <div class="text-[11px] font-semibold text-slate-600">≈ ${minDose}–${maxDose} mg/lần (×${div})</div>
+                  </div>
+                ` : '<span class="text-[11px] text-slate-400 italic">Nhập cân nặng</span>'}
+              </div>
+              ${drug.note ? `<div class="text-[11px] text-slate-500">${escapeHtml(drug.note)}</div>` : ''}
+              ${formBadges ? `<div class="flex flex-wrap gap-1.5 pt-1">${formBadges}</div>` : ''}
+            </div>
+          `;
+        }).join('');
+
+        doseCalcBody.innerHTML = `
+          <!-- Weight Bar -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" data-dose-wmode="actual"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold border transition ${doseCalcState.weightMode === 'actual' && !doseCalcState.customWeight ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                CN thực${actualW ? ` (${actualW} kg)` : ''}
+              </button>
+              <button type="button" data-dose-wmode="adjusted" ${hasAbw ? '' : 'disabled'}
+                class="px-3 py-1.5 rounded-lg text-xs font-bold border transition ${!hasAbw ? 'opacity-45 cursor-not-allowed bg-slate-100 text-slate-400 border-slate-200' : (doseCalcState.weightMode === 'adjusted' && !doseCalcState.customWeight ? 'bg-amber-600 text-white border-amber-600' : 'bg-white text-amber-800 border-amber-300 hover:bg-amber-50')}">
+                CN hiệu chỉnh${hasAbw ? ` (${abw} kg)` : ' (Không TC/BP)'}
+              </button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label for="input-dose-custom-w" class="text-[11px] font-semibold text-slate-600">Hoặc nhập nhanh (kg):</label>
+              <input id="input-dose-custom-w" type="number" step="0.1" min="0.5" max="150"
+                value="${escapeHtml(doseCalcState.customWeight)}" placeholder="${actualW || 'kg'}"
+                class="w-20 px-2.5 py-1 text-xs font-bold border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+            </div>
+          </div>
+
+          <!-- Group 1: Hạ sốt – Giảm đau -->
+          <div class="space-y-2">
+            <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">1. Hạ sốt – Giảm đau</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div class="p-3 rounded-xl border border-teal-200 bg-teal-50/40 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold text-slate-900">Paracetamol</span>
+                  <span class="text-[11px] font-bold text-teal-800">${activeW > 0 ? `${paraMin}–${paraMax} mg/lần` : '—'}</span>
+                </div>
+                <div class="text-[11px] text-slate-600">10–15 mg/kg/lần • cách 4–6h • tối đa ${activeW > 0 ? `${paraDailyMax} mg/ngày` : '60 mg/kg/ngày (trần 4g)'}</div>
+                <div class="px-2.5 py-1.5 rounded-lg bg-white border border-teal-200 text-xs font-bold text-teal-900">
+                  Gợi ý gói (80/150/250/500mg): <span class="text-teal-700">${escapeHtml(paraSachet)}</span>
+                </div>
+              </div>
+
+              <div class="p-3 rounded-xl border ${ibuBlocked ? 'border-red-300 bg-red-50/70' : 'border-slate-200 bg-white'} space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-bold ${ibuBlocked ? 'line-through text-slate-400' : 'text-slate-900'}">Ibuprofen</span>
+                  <span class="text-[11px] font-bold ${ibuBlocked ? 'line-through text-slate-400' : 'text-slate-800'}">${activeW > 0 ? `${ibuMin}–${ibuMax} mg/lần` : '—'}</span>
+                </div>
+                <div class="text-[11px] ${ibuBlocked ? 'line-through text-slate-400' : 'text-slate-600'}">5–10 mg/kg/lần • cách 6–8h • tối đa ${activeW > 0 ? `${ibuDailyMax} mg/ngày` : '40 mg/kg/ngày (trần 1,2g)'}</div>
+                <div class="px-2.5 py-1.5 rounded-lg ${ibuBlocked ? 'bg-red-600 text-white font-bold' : 'bg-amber-50 border border-amber-200 text-amber-900 font-medium'} text-[11px]">
+                  ${ibuBlocked ? '⛔ ' : '⚠️ '}Chống chỉ định nếu nghi SXH / trẻ &lt; 6 tháng / mất nước${isDengueRisk ? ' (Ca đang nghi/theo dõi SXH)' : (isUnder6m ? ' (Trẻ < 6 tháng)' : '')}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Group 2: Kháng sinh thường dùng tại Khoa Nhi -->
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">2. Kháng sinh thường dùng tại Khoa Nhi</h3>
+              <div class="flex items-center gap-1.5">
+                ${doseCalcState.editingAbx ? `
+                  <button id="btn-add-ped-abx" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100">+ Thêm thuốc</button>
+                  <button id="btn-reset-ped-abx" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200">Mặc định</button>
+                ` : ''}
+                <button id="btn-toggle-edit-abx" type="button"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${doseCalcState.editingAbx ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                  ${doseCalcState.editingAbx ? '✓ Lưu danh mục' : '✏️ Sửa liều & chế phẩm'}
+                </button>
+              </div>
+            </div>
+            <div class="space-y-2">
+              ${abxCardsHtml}
+            </div>
+          </div>
+
+          <!-- Group 3: Truyền dịch duy trì Holliday–Segar (4–2–1) -->
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-xs font-extrabold uppercase tracking-wide text-slate-500">3. Truyền dịch duy trì Holliday–Segar (4–2–1)</h3>
+              <div class="inline-flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+                ${[80, 100, 120].map((pct) => `
+                  <button type="button" data-fluid-pct="${pct}"
+                    class="px-2.5 py-1 rounded-md text-[11px] font-bold transition ${doseCalcState.fluidPct === pct ? 'bg-teal-600 text-white shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+                    ${pct}%
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+            ${hs ? `
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <div class="p-3 rounded-xl bg-sky-50 border border-sky-200">
+                  <div class="text-[10px] font-bold text-sky-700 uppercase">Tổng / 24 giờ</div>
+                  <div class="text-base font-extrabold text-sky-950 mt-0.5">${hs.ml24} ml</div>
+                </div>
+                <div class="p-3 rounded-xl bg-teal-50 border border-teal-200">
+                  <div class="text-[10px] font-bold text-teal-700 uppercase">Tốc độ bơm</div>
+                  <div class="text-base font-extrabold text-teal-950 mt-0.5">${hs.mlH.toFixed(1)} ml/h</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-[10px] font-bold text-slate-500 uppercase">Dây thường (20 g/ml)</div>
+                  <div class="text-base font-extrabold text-slate-900 mt-0.5">~${hs.drops20} giọt/p</div>
+                </div>
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <div class="text-[10px] font-bold text-slate-500 uppercase">Dây nhi (60 g/ml)</div>
+                  <div class="text-base font-extrabold text-slate-900 mt-0.5">~${hs.drops60} giọt/p</div>
+                </div>
+              </div>
+              <p class="text-[11px] text-slate-500">
+                Công thức 4–2–1 (trần 100 ml/h ở mức 100%). Chọn <strong>80%</strong> khi hạn chế dịch (viêm phổi nặng/SIADH) hoặc <strong>120%</strong> khi bù thêm do sốt cao.
+              </p>
+            ` : '<p class="text-xs text-slate-400 italic">Vui lòng nhập cân nặng (kg) ở trên để tính tốc độ dịch truyền.</p>'}
+          </div>
+        `;
+      }
+
+      const btnCloseDoseCalc = document.getElementById('btn-close-dose-calc');
+      if (btnCloseDoseCalc) btnCloseDoseCalc.addEventListener('click', closeDoseCalcModal);
+      if (doseCalcModal) {
+        doseCalcModal.addEventListener('click', (e) => {
+          if (e.target.id === 'modal-dose-calc') closeDoseCalcModal();
+        });
+      }
+
+      if (doseCalcBody) {
+        doseCalcBody.addEventListener('click', (e) => {
+          const wBtn = e.target.closest('[data-dose-wmode]');
+          if (wBtn && !wBtn.disabled) {
+            doseCalcState.weightMode = wBtn.getAttribute('data-dose-wmode');
+            doseCalcState.customWeight = '';
+            renderDoseCalcModal();
+            return;
+          }
+          const pctBtn = e.target.closest('[data-fluid-pct]');
+          if (pctBtn) {
+            doseCalcState.fluidPct = parseInt(pctBtn.getAttribute('data-fluid-pct'), 10) || 100;
+            renderDoseCalcModal();
+            return;
+          }
+          if (e.target.closest('#btn-toggle-edit-abx')) {
+            if (doseCalcState.editingAbx) {
+              savePediatricAntibiotics(pediatricAbxList);
+              showToast('Đã lưu danh mục liều & chế phẩm kháng sinh của khoa!');
+            }
+            doseCalcState.editingAbx = !doseCalcState.editingAbx;
+            renderDoseCalcModal();
+            return;
+          }
+          if (e.target.closest('#btn-reset-ped-abx')) {
+            pediatricAbxList = getDefaultPediatricAntibiotics();
+            savePediatricAntibiotics(pediatricAbxList);
+            showToast('Đã khôi phục danh mục thuốc mặc định của khoa');
+            renderDoseCalcModal();
+            return;
+          }
+          if (e.target.closest('#btn-add-ped-abx')) {
+            pediatricAbxList.push({
+              id: 'abx_' + Date.now(),
+              name: 'Kháng sinh mới',
+              minMgKgDay: 20,
+              maxMgKgDay: 40,
+              dosesPerDayText: '2',
+              defaultDiv: 2,
+              maxDailyMg: 2000,
+              note: '',
+              allergyKeywords: [],
+              formulations: [{ name: 'Gói 250mg', strengthMg: 250, unit: 'gói', perVolMl: 0 }]
+            });
+            savePediatricAntibiotics(pediatricAbxList);
+            renderDoseCalcModal();
+            return;
+          }
+          const delAbxBtn = e.target.closest('[data-del-abx]');
+          if (delAbxBtn) {
+            const idx = parseInt(delAbxBtn.getAttribute('data-del-abx'), 10);
+            if (!Number.isNaN(idx)) {
+              pediatricAbxList.splice(idx, 1);
+              savePediatricAntibiotics(pediatricAbxList);
+              renderDoseCalcModal();
+            }
+            return;
+          }
+          const addFormBtn = e.target.closest('[data-add-abx-form]');
+          if (addFormBtn) {
+            const idx = parseInt(addFormBtn.getAttribute('data-add-abx-form'), 10);
+            if (!Number.isNaN(idx) && pediatricAbxList[idx]) {
+              pediatricAbxList[idx].formulations = pediatricAbxList[idx].formulations || [];
+              pediatricAbxList[idx].formulations.push({ name: 'Chế phẩm mới', strengthMg: 250, unit: 'gói', perVolMl: 0 });
+              savePediatricAntibiotics(pediatricAbxList);
+              renderDoseCalcModal();
+            }
+            return;
+          }
+          const delFormBtn = e.target.closest('[data-del-abx-form]');
+          if (delFormBtn) {
+            const [iStr, fStr] = (delFormBtn.getAttribute('data-del-abx-form') || '').split(':');
+            const i = parseInt(iStr, 10);
+            const fi = parseInt(fStr, 10);
+            if (!Number.isNaN(i) && !Number.isNaN(fi) && pediatricAbxList[i] && pediatricAbxList[i].formulations) {
+              pediatricAbxList[i].formulations.splice(fi, 1);
+              savePediatricAntibiotics(pediatricAbxList);
+              renderDoseCalcModal();
+            }
+            return;
+          }
+        });
+
+        doseCalcBody.addEventListener('input', (e) => {
+          const target = e.target;
+          if (target.id === 'input-dose-custom-w') {
+            doseCalcState.customWeight = target.value;
+            const pos = target.selectionStart;
+            renderDoseCalcModal();
+            const again = document.getElementById('input-dose-custom-w');
+            if (again) {
+              again.focus();
+              try { again.setSelectionRange(pos, pos); } catch (err) {}
+            }
+            return;
+          }
+          const field = target.getAttribute('data-abx-field');
+          if (field) {
+            const idx = parseInt(target.getAttribute('data-abx-idx'), 10);
+            if (!Number.isNaN(idx) && pediatricAbxList[idx]) {
+              if (['minMgKgDay', 'maxMgKgDay', 'defaultDiv', 'maxDailyMg'].includes(field)) {
+                pediatricAbxList[idx][field] = parseFloat(target.value) || 0;
+                if (field === 'defaultDiv') pediatricAbxList[idx].dosesPerDayText = String(Math.max(1, parseInt(target.value, 10) || 1));
+              } else {
+                pediatricAbxList[idx][field] = target.value;
+              }
+              savePediatricAntibiotics(pediatricAbxList);
+            }
+            return;
+          }
+          for (const [attr, prop, isNum] of [
+            ['data-abx-f-name', 'name', false],
+            ['data-abx-f-str', 'strengthMg', true],
+            ['data-abx-f-unit', 'unit', false],
+            ['data-abx-f-vol', 'perVolMl', true]
+          ]) {
+            const key = target.getAttribute(attr);
+            if (key) {
+              const [iStr, fStr] = key.split(':');
+              const i = parseInt(iStr, 10);
+              const fi = parseInt(fStr, 10);
+              if (!Number.isNaN(i) && !Number.isNaN(fi) && pediatricAbxList[i] && pediatricAbxList[i].formulations[fi]) {
+                pediatricAbxList[i].formulations[fi][prop] = isNum ? (parseFloat(target.value) || 0) : target.value;
+                savePediatricAntibiotics(pediatricAbxList);
+              }
+              return;
+            }
+          }
+        });
+      }
 
       // Layer 1 Security: Lock screen event handlers
       const btnLockApp = document.getElementById('btn-lock-app');
