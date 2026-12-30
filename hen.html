@@ -3965,7 +3965,8 @@
 
       // ===== GOOGLE APPS SCRIPT DIRECT DRIVE SYNC =====
       const GAS_CFG_KEY = 'gina2026_gas_cfg_v1';
-      const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzb098GoO8PGPZ9WdsLkvjgGLVFCOKUquMO8nqeOZ4UqOUWmTIFv9AP-dCBEUQ1z-Yp/exec';
+      const LEGACY_GAS_URL = 'https://script.google.com/macros/s/AKfycbzb098GoO8PGPZ9WdsLkvjgGLVFCOKUquMO8nqeOZ4UqOUWmTIFv9AP-dCBEUQ1z-Yp/exec';
+      const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbxXmSfGd1O_WfNqoeTFdw6LaaQqObI9UN1LtJPEn-___JbLnOrERoQS14sYeEyuIete/exec';
       const GAS_CODE_TEMPLATE = [
         'var ACCESS_KEY = "DOI_MA_TRUY_CAP_CUA_KHOA_TAI_DAY";',
         '',
@@ -4131,7 +4132,7 @@
           const raw = localStorage.getItem(GAS_CFG_KEY);
           if (raw) {
             const parsed = JSON.parse(raw);
-            if (parsed.url && parsed.url.trim()) url = parsed.url.trim();
+            if (parsed.url && parsed.url.trim() && parsed.url.trim() !== LEGACY_GAS_URL) url = parsed.url.trim();
             autosync = parsed.autosync !== false;
             if (parsed.accessKey && String(parsed.accessKey).trim()) {
               accessKey = String(parsed.accessKey).trim();
