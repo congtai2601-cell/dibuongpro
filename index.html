@@ -424,6 +424,19 @@
       </div>
 
       <div class="p-5 overflow-y-auto custom-scroll space-y-4 flex-1">
+        <!-- 1-Tap Undo Last Ingest Banner (shown only when a snapshot exists for this patient) -->
+        <div id="ingest-undo-banner" class="hidden rounded-xl bg-amber-50 border border-amber-300 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs text-amber-950">
+            <span class="font-bold">↩️ Có bản chụp trước lần nạp gần nhất</span>
+            <span id="ingest-undo-meta" class="text-amber-800 ml-1"></span>
+          </div>
+          <button id="btn-undo-last-ingest-modal" type="button"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 shadow-xs transition">
+            <i data-lucide="undo-2" class="w-3.5 h-3.5"></i>
+            <span>Hoàn tác lần nạp vừa rồi</span>
+          </button>
+        </div>
+
         <!-- Already summarized dates strip -->
         <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -5366,9 +5379,9 @@
                 <span class="hidden sm:inline text-[11px] text-slate-500 truncate">Từ ${escapeHtml(feverInfo.onsetFormatted)}</span>
               </div>
             </div>
-            <button id="btn-edit-general-fever" type="button"
-              class="px-2 py-1 rounded-lg text-[11px] font-semibold shrink-0 ${isLongGeneralFever ? 'bg-orange-100 text-orange-800 border border-orange-200 hover:bg-orange-200' : 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100'} transition">
-              Sửa
+            <button id="btn-edit-general-fever" type="button" title="Sửa ngày bắt đầu sốt"
+              class="p-1.5 rounded-lg shrink-0 ${isLongGeneralFever ? 'bg-orange-100 text-orange-800 border border-orange-200 hover:bg-orange-200' : 'bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100'} transition">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
             </button>
           </div>
         ` : `
@@ -6217,9 +6230,8 @@
                    <span class="break-words">Lưu ý / Tiền sử: ${escapeHtml(patient.allergy)}</span>
                  </div>
                  <button id="btn-edit-inline-allergy" type="button" title="Chỉnh sửa lưu ý / tiền sử / dị ứng"
-                   class="shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold text-red-700 bg-white/80 border border-red-200 hover:bg-red-100 transition">
-                   <i data-lucide="pencil" class="w-3 h-3"></i>
-                   <span>Sửa</span>
+                   class="shrink-0 p-1.5 rounded-md text-red-700 bg-white/80 border border-red-200 hover:bg-red-100 transition">
+                   <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
                  </button>
                </div>`
             : '';
@@ -6490,13 +6502,7 @@
                     <i data-lucide="file-plus-2" class="w-4 h-4"></i>
                     <span>Nạp</span>
                   </button>
-                  ${lastIngestUndoMap[patient.id] ? `
-                    <button id="btn-undo-last-ingest" type="button" title="Hoàn tác nguyên trạng trước lần nạp lúc ${escapeHtml(formatRealLocalDateTime(lastIngestUndoMap[patient.id].savedAt))}${lastIngestUndoMap[patient.id].summary ? ' (' + escapeHtml(lastIngestUndoMap[patient.id].summary) + ')' : ''}"
-                      class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100 shadow-xs transition">
-                      <i data-lucide="undo-2" class="w-4 h-4"></i>
-                      <span>↩️ Hoàn tác lần nạp</span>
-                    </button>
-                  ` : ''}
+
                   <button id="btn-edit-patient" type="button" title="Sửa thông tin BN"
                     class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">
                     <i data-lucide="pencil" class="w-4 h-4"></i>
@@ -6516,7 +6522,7 @@
               if (!fl.longFever && !fl.longAbx) return '';
               const items = [];
               if (fl.longFever) {
-                items.push(`<div class="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-900"><span class="shrink-0">🔥</span><span><strong>Sốt ngày ${fl.feverDay} (≥ 5 ngày)</strong> — lưu ý đánh giá lại nguyên nhân, tầm soát SXH / Kawasaki / ổ nhiễm khuẩn sâu.</span></div>`);
+                items.push(`<div class="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-orange-50 border border-orange-200 text-xs text-orange-900"><span class="shrink-0">🔥</span><span><strong>Sốt ngày ${fl.feverDay} (≥ 5 ngày)</strong> — lưu ý đánh giá lại nguyên nhân, tầm soát SXH / Sốt mò (tìm vết loét eschar) / Kawasaki / ổ nhiễm khuẩn sâu.</span></div>`);
               }
               if (fl.longAbx) {
                 const cls = fl.isAbx7Plus ? 'bg-red-50 border-red-200 text-red-900' : 'bg-amber-50 border-amber-200 text-amber-900';
@@ -6537,19 +6543,17 @@
                     <i data-lucide="flask-conical" class="w-4 h-4 text-teal-600"></i>
                     <span>Cận lâm sàng theo từng ngày</span>
                   </h3>
-                  <div class="flex items-center gap-2">
-                    <span class="text-[11px] text-red-600 font-medium hidden sm:inline">${patient.isDengue ? 'Đỏ = Hct ↑≥20% / PLT giảm mạnh' : 'Đỏ = bất thường'}</span>
+                  <div class="flex items-center gap-1.5">
                     ${!state.labDeleteMode ? `
                       <button id="btn-toggle-lab-delete-mode" type="button" title="Chọn nhiều ngày CLS để xóa"
-                        class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold text-slate-500 border border-slate-200 hover:bg-slate-50 hover:text-red-600 transition">
+                        class="p-1.5 rounded-lg text-slate-500 border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition">
                         <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                        <span>Chọn xóa</span>
                       </button>
                     ` : ''}
                     <button id="btn-open-daily-entry" type="button"
                       class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition">
                       <i data-lucide="calendar-plus" class="w-3.5 h-3.5"></i>
-                      <span>Nhập ngày (Hct/BC/TC/Sốt)</span>
+                      <span>Tự nhập</span>
                     </button>
                   </div>
                 </div>
@@ -6574,9 +6578,8 @@
                   </h3>
                   ${reversedDays.length > 0 && !state.timelineDeleteMode ? `
                     <button id="btn-toggle-timeline-delete-mode" type="button" title="Chọn nhiều ngày diễn biến để xóa"
-                      class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 border border-slate-200 hover:bg-slate-50 hover:text-red-600 transition">
+                      class="p-1.5 rounded-lg text-slate-500 border border-slate-200 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition">
                       <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                      <span>Chọn xóa</span>
                     </button>
                   ` : ''}
                 </div>
@@ -8127,6 +8130,20 @@
           : '';
         document.getElementById('ingest-patient-subtitle').textContent =
           `${maskName(patient.name)} • Phòng ${patient.room}${patient.isDengue ? ' • Chế độ SXH' : ''}${lastIngestStr}`;
+        const undoBanner = document.getElementById('ingest-undo-banner');
+        const undoMeta = document.getElementById('ingest-undo-meta');
+        const undoEntry = lastIngestUndoMap[patient.id];
+        if (undoBanner) {
+          if (undoEntry) {
+            undoBanner.classList.remove('hidden');
+            if (undoMeta) {
+              const tStr = undoEntry.savedAt ? formatRealLocalDateTime(undoEntry.savedAt) : '';
+              undoMeta.textContent = `(${tStr}${undoEntry.summary ? ' • ' + undoEntry.summary : ''})`;
+            }
+          } else {
+            undoBanner.classList.add('hidden');
+          }
+        }
         const existingContainer = document.getElementById('ingest-existing-dates');
         const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
 
@@ -8785,10 +8802,7 @@
           return;
         }
 
-        if (e.target.closest('#btn-undo-last-ingest')) {
-          restoreLastIngestUndo(patient.id);
-          return;
-        }
+
 
         if (e.target.closest('#btn-edit-patient') || e.target.closest('[data-open-edit-inline]')) {
           openPatientModal(patient);
@@ -9245,6 +9259,11 @@
       // Ingest Modal Events
       document.getElementById('btn-close-ingest-modal').addEventListener('click', closeIngestModal);
       document.getElementById('btn-cancel-ingest-modal').addEventListener('click', closeIngestModal);
+      document.getElementById('btn-undo-last-ingest-modal')?.addEventListener('click', () => {
+        if (!state.selectedId) return;
+        restoreLastIngestUndo(state.selectedId);
+        closeIngestModal();
+      });
       document.getElementById('ingest-textarea').addEventListener('input', updateIngestPreview);
       document.getElementById('chk-merge-same-day').addEventListener('change', updateIngestPreview);
 
