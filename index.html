@@ -3228,7 +3228,7 @@
         { name: 'Xisat xịt mũi', category: 'support', regex: /\bXisat\b/i }
       ];
 
-      const NORMAL_BOILERPLATE_REGEX = /^(?:trẻ tỉnh(?: táo)?|bệnh tỉnh|tỉnh(?: táo)?|linh hoạt|da(?: niêm mạc)?(?: môi)? hồng|môi hồng|tim đều(?:,\s*rõ| rõ)?|tim rõ|tim phổi rõ|mạch rõ|chi ấm|bụng mềm|họng sạch|cứng cổ\s*\(-\)|dấu màng não\s*\(-\)|không dấu màng não|không ban|không xuất huyết|không nôn|không đau bụng|tiểu vàng(?: trong)?|tiêu tiểu thường|đại tiểu tiện thường|đại tiện thường|phân thường|gan\s*\(-\)|chủ nhật|thứ\s*[2-7]|thăm khám|khám|hiện tại|tiền sử|xem xét nghiệm|biến chứng\s*:\s*chưa|bệnh kèm\s*:\s*không)$/i;
+      const NORMAL_BOILERPLATE_REGEX = /^(?:trẻ tỉnh(?: táo)?|bệnh tỉnh|tỉnh(?: táo)?|linh hoạt|tiếp xúc tốt|tỉnh(?: táo)?\s*tiếp xúc tốt|da(?: niêm mạc)?(?: môi)? hồng|môi hồng|tim đều(?:[,\s]*(?:rõ|mạch rõ|mạch quay rõ|refill\s*<\s*[23]s))*|tim rõ|tim phổi rõ|mạch quay rõ|mạch rõ|mạch đều(?: rõ)?|chi ấm|refill\s*<\s*[23](?:\s*s|giây)?|thở đều(?: không gắng sức)?|không gắng sức|phổi thông khí rõ|phổi không (?:ran|rale)|chưa nghe (?:ran|rale)|không nghe (?:ran|rale)|không (?:ran|rale)|bụng mềm|gan\s*\(-\)|lách\s*\(-\)|gan\s*lách\s*\(-\)|họng sạch|cứng cổ\s*\(-\)|dấu màng não\s*\(-\)|không dấu màng não|không ban(?: da)?|không (?:có )?ban(?: da)?|không chấm xuất huyết|không xuất huyết|không co giật|không nôn|không đau bụng|tiểu vàng(?: trong)?|tiêu tiểu thường|đại tiểu tiện thường|đại tiện thường|phân thường|chủ nhật|thứ\s*[2-7]|thăm khám|khám|hiện tại|tiền sử|xem xét nghiệm|biến chứng\s*:\s*chưa|bệnh kèm\s*:\s*không)$/i;
 
       function isHISClinicalExport(rawText) {
         return /\*{2,}\s*DIỄN BIẾN VÀ Y LỆNH|\*Diễn biến\s*:|\*Y lệnh\s*:|\*Dịch vụ\s*:/i.test(rawText);
@@ -3257,35 +3257,47 @@
           // Skip simple fever-only lines (already consolidated by fever aggregator)
           if (/^Trẻ sốt\s*\d+(?:[.,]\d+)?\s*độ/i.test(line)) continue;
 
-          // Split by period/semicolon/comma carefully while keeping decimals & units
-          const parts = line
+          // Protect paired pulse descriptors like "mạch nhanh, nhẹ" before splitting on comma
+          const preparedLine = line
             .replace(/^(?:Khám|Thăm khám|Hiện tại)\s*:\s*/i, '')
+            .replace(/(mạch\s+nhanh)\s*,\s*(nhẹ|yếu|khó\s*bắt)/gi, '$1 $2');
+          // Split by period/semicolon/comma carefully while keeping decimals & units
+          const parts = preparedLine
             .split(/(?:\s*;\s*|\.\s+|\s*,\s*(?=[A-ZĐa-zà-ỹ]))/)
             .map((p) => p.replace(/\.+$/, '').trim())
             .filter(Boolean);
 
-          const keptClauses = [];
           for (const p of parts) {
             const cleaned = p.replace(/^[-–•]\s*/, '').trim();
             if (!cleaned || cleaned.length < 3) continue;
-            if (NORMAL_BOILERPLATE_REGEX.test(cleaned)) continue;
-            // Skip normal respiratory-only filler if no abnormal sign
-            if (/^(?:thở đều(?: không gắng sức)?|không gắng sức|phổi thông khí rõ|refill\s*<\s*[23]s)$/i.test(cleaned)) continue;
-            // Keep clinically meaningful items: fever status, respiratory, GI, feeding, red flags, discharge/admission
-            const isUseful = /(sốt|ho\b|đàm|khò khè|ran|rale|thở|tst|âm thô|giảm thông khí|nôn|ăn|bú|tiêu|phân|đau bụng|lỏng|sệt|li bì|tím|co giật|xuất huyết|ban|nhập viện|vào viện|ra viện|bệnh đỡ|ns1|refill|spo2|mạch|ha\s*\d)/i.test(cleaned);
+            const normCleaned = cleaned.replace(/\s+/g, ' ').replace(/\s*([<>])\s*/g, '$1').trim();
+            if (NORMAL_BOILERPLATE_REGEX.test(cleaned) || NORMAL_BOILERPLATE_REGEX.test(normCleaned)) continue;
+            // Explicit guard against routine negative phrasing variants
+            if (/^(?:không|chưa)\s+(?:thấy\s+|nghe\s+|có\s+)?(?:ban(?: da)?|co giật|ran|rale|nôn|đau bụng|xuất huyết|chấm xuất huyết|dấu màng não|gắng sức)$/i.test(cleaned)) continue;
+            // Keep clinically meaningful items: fever/day count, respiratory, GI, hydration/feeding, red flags, abnormal vitals, discharge/admission
+            const isUseful = /(sốt|bệnh\s+(?:đầu\s+|cuối\s+)?ngày\s*\d+|ho\b|đàm|khò khè|ran|rale|thở|tst|âm thô|giảm thông khí|nôn|ăn|uống|bú|tiêu\s*(?:lỏng|chảy|phân|máu|ít|vô)|vô niệu|phân|đau\b|lỏng|sệt|li bì|mệt|quấy|tím|co giật|xuất huyết|chấm xh|chảy máu|ban\b|gan\s*to|lách\s*to|phù\b|vàng da|nhập viện|vào viện|ra viện|bệnh đỡ|ns1|refill|spo2|mạch|ha\s*\d)/i.test(cleaned);
             if (isUseful) {
               const fp = normalizeLineFingerprint(cleaned);
               if (!seen.has(fp)) {
                 seen.add(fp);
-                keptClauses.push(cleaned);
+                out.push(cleaned);
               }
             }
           }
-          if (keptClauses.length > 0) {
-            out.push(keptClauses.join(', '));
+        }
+        // Prioritize positive/abnormal/warning symptoms before routine progress notes
+        const ABNORMAL_PRIORITY_REGEX = /(đau bụng|nôn\b|ói\b|co giật|li bì|lơ mơ|vật vã|quấy khóc|tím\b|khó thở|rút lõm|ran\b|rale|khò khè|giảm thông khí|xuất huyết|chấm xh|chảy máu|có ban|ban đỏ|ban da|mạch\s*(?:nhanh|nhẹ|yếu|chậm|khó bắt)|refill\s*(?:[>=≥]|[3-9]\s*s|chậm|kéo)|gan\s*to|lách\s*to|tiêu\s*(?:lỏng|chảy|máu|ít)|phân\s*(?:lỏng|nhầy|máu)|uống kém|bỏ bú|ăn kém|không ăn|sốt cao|sốt \d)/i;
+        const positiveItems = [];
+        const routineItems = [];
+        for (const item of out) {
+          const isNeg = /^(?:không|chưa|hết)\b/i.test(item);
+          if (!isNeg && ABNORMAL_PRIORITY_REGEX.test(item)) {
+            positiveItems.push(item);
+          } else {
+            routineItems.push(item);
           }
         }
-        return out;
+        return [...positiveItems, ...routineItems];
       }
 
       function parseMedicationLines(medLines, sourceType) {
@@ -3596,13 +3608,19 @@
             day.feverStatus = day.maxTemp && day.maxTemp >= 38.5 ? 'Sốt cao (≥ 38.5°C)' : 'Còn sốt';
           }
 
-          // Extract concise ward-round bullets
+          // Extract concise ward-round bullets — keep EVERY visit with timestamp prefix, prioritizing positive/abnormal findings
           const bullets = compactWardRoundClauses(dbText);
-          bullets.forEach((b) => {
-            if (!day.clinicalSummary.some((x) => normalizeLineFingerprint(x) === normalizeLineFingerprint(b))) {
-              day.clinicalSummary.push(b);
+          if (bullets.length > 0) {
+            const ABNORMAL_TAG_REGEX = /(đau bụng|nôn\b|ói\b|co giật|li bì|lơ mơ|vật vã|tím\b|khó thở|rút lõm|ran\b|rale|khò khè|giảm thông khí|xuất huyết|chấm xh|chảy máu|mạch\s*(?:nhanh|nhẹ|yếu|chậm|khó bắt)|refill\s*(?:[>=≥]|[3-9]\s*s|chậm|kéo)|gan\s*to|lách\s*to|tiêu\s*(?:lỏng|chảy|máu)|phân\s*máu|uống kém|bỏ bú|sốt cao)/i;
+            const formattedBullets = bullets.map((b) => {
+              const isNeg = /^(?:không|chưa|hết)\b/i.test(b);
+              return (!isNeg && ABNORMAL_TAG_REGEX.test(b)) ? `⚠️ ${b}` : b;
+            });
+            const entryLine = `${entry.time} · ${formattedBullets.join(' · ')}`;
+            if (!day.clinicalSummary.some((x) => normalizeLineFingerprint(x) === normalizeLineFingerprint(entryLine))) {
+              day.clinicalSummary.push(entryLine);
             }
-          });
+          }
           if (dbText) day.rawLines.push(...sec.dienBien);
 
           // Parse medications — separate Discharge Rx from Inpatient Daily Orders
@@ -3666,7 +3684,7 @@
             day.clinicalSummary.unshift('Hết sốt');
           }
 
-          day.clinicalSummary = day.clinicalSummary.slice(0, 5);
+          // Keep all timestamped ward-round visits of the day (no hard 4-5 line cutoff)
 
           // Populate day.antibiotics (includes abx + corticoid for day tracking) & day.supportMeds
           day.antibiotics = day.inpatientMeds
