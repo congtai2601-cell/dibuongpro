@@ -9,6 +9,7 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
     body {
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -200,11 +201,18 @@
             <span class="text-xs font-semibold uppercase tracking-wide text-slate-500 truncate">Danh sách đi buồng</span>
             <span id="patient-count-badge" class="text-[11px] font-semibold px-1.5 py-0.5 rounded-full bg-teal-50 text-teal-700 shrink-0">0 BN</span>
           </div>
-          <button id="btn-cycle-patient-sort" type="button" title="Chạm để đổi kiểu sắp xếp: Mới nhất → Theo phòng → Lâu chưa nạp"
-            class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-800 hover:border-teal-200 transition">
-            <i data-lucide="arrow-up-down" class="w-3 h-3 text-teal-600"></i>
-            <span id="label-patient-sort">Mới nhất</span>
-          </button>
+          <div class="flex items-center gap-1 shrink-0">
+            <button id="btn-open-sxh-export" type="button" title="Xuất danh sách bệnh nhân Sốt xuất huyết ra trang tính Excel / Google Sheets"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
+              <i data-lucide="sheet" class="w-3 h-3"></i>
+              <span>Xuất SXH</span>
+            </button>
+            <button id="btn-cycle-patient-sort" type="button" title="Chạm để đổi kiểu sắp xếp: Mới nhất → Theo phòng → Lâu chưa nạp"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-800 hover:border-teal-200 transition">
+              <i data-lucide="arrow-up-down" class="w-3 h-3 text-teal-600"></i>
+              <span id="label-patient-sort">Mới nhất</span>
+            </button>
+          </div>
         </div>
         <div id="clinical-alert-filter-bar" class="px-3 py-1.5 border-b border-slate-100 bg-white flex flex-wrap items-center gap-1.5 text-[11px]">
           <!-- Clinical alert filter chips injected by JS -->
@@ -266,16 +274,21 @@
           </label>
         </div>
 
-        <!-- Name & Room (No Bed) -->
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div class="sm:col-span-2">
+        <!-- Name, Room & optional SBA (No Bed) -->
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
+          <div class="col-span-2 sm:col-span-3">
             <label for="input-name" class="block text-xs font-semibold text-slate-700 mb-1">Tên bệnh nhân <span class="text-red-500">*</span></label>
             <input id="input-name" type="text" required placeholder="VD: Trần Thảo Vy"
               class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
           </div>
-          <div>
+          <div class="col-span-1 sm:col-span-1">
             <label for="input-room" class="block text-xs font-semibold text-slate-700 mb-1">Phòng <span class="text-red-500">*</span></label>
-            <input id="input-room" type="text" required placeholder="VD: P302"
+            <input id="input-room" type="text" required placeholder="VD: 230"
+              class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
+          </div>
+          <div class="col-span-1 sm:col-span-2">
+            <label for="input-sba" class="block text-xs font-semibold text-slate-700 mb-1">SBA <span class="font-normal text-slate-400">(tùy chọn)</span></label>
+            <input id="input-sba" type="text" placeholder="VD: 26.038167"
               class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500">
           </div>
         </div>
@@ -885,6 +898,82 @@
       </p>
     </div>
   </div>
+  <!-- Modal: Xuất Bảng Theo Dõi Sốt Xuất Huyết (Excel .xlsx / Copy Google Sheets) -->
+  <div id="modal-sxh-export" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-2.5 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-rose-100 bg-rose-50/70 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-9 h-9 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0 shadow-xs">
+            <i data-lucide="sheet" class="w-5 h-5"></i>
+          </span>
+          <div class="min-w-0">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">Xuất Bảng Theo Dõi Sốt Xuất Huyết</h2>
+            <p class="text-[11px] text-rose-800 truncate">Gom 1 trang tính · Chia theo từng Phòng tăng dần · Chỉ CLS cốt lõi (Hct, TC, BC, NS1, AST/ALT, Siêu âm)</p>
+          </div>
+        </div>
+        <button id="btn-close-sxh-export" type="button" class="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white/80 transition">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll space-y-4 flex-1">
+        <!-- 3 KPI cards matching template -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center">
+            <div class="text-[10px] font-bold uppercase tracking-wide text-slate-500">Tổng số BN SXH</div>
+            <div id="sxh-exp-kpi-total" class="text-lg font-extrabold text-slate-900">0</div>
+          </div>
+          <div class="rounded-xl border border-teal-200 bg-teal-50/60 px-3 py-2 text-center">
+            <div class="text-[10px] font-bold uppercase tracking-wide text-teal-700">Số phòng có BN</div>
+            <div id="sxh-exp-kpi-rooms" class="text-lg font-extrabold text-teal-800">0</div>
+          </div>
+          <div class="rounded-xl border border-rose-200 bg-rose-50/70 px-3 py-2 text-center">
+            <div class="text-[10px] font-bold uppercase tracking-wide text-rose-700">Ca cần lưu ý LS</div>
+            <div id="sxh-exp-kpi-alert" class="text-lg font-extrabold text-rose-700">0</div>
+          </div>
+        </div>
+
+        <!-- Patient Selection Checklist -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-bold text-slate-700">Chọn bệnh nhân Sốt xuất huyết đưa vào bảng:</div>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-sxh-exp-all" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 hover:bg-teal-100 transition">Chọn tất cả</button>
+              <button id="btn-sxh-exp-none" type="button" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200 hover:bg-slate-200 transition">Bỏ chọn</button>
+            </div>
+          </div>
+          <div id="sxh-exp-checklist" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-40 overflow-y-auto custom-scroll p-1">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Live Preview Table -->
+        <div class="space-y-1.5">
+          <div class="text-xs font-bold text-slate-700">Xem trước bảng xuất (đúng 11 cột mẫu SXH):</div>
+          <div id="sxh-exp-preview" class="border border-slate-200 rounded-xl overflow-x-auto max-h-72 overflow-y-auto custom-scroll bg-white">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <span class="text-[11px] text-slate-500">Mẹo: Tải file <strong>.xlsx</strong> để mở Excel/in A4 ngang, hoặc bấm <strong>Copy</strong> rồi Ctrl+V thẳng vào Google Sheets.</span>
+        <div class="flex items-center gap-2 ml-auto">
+          <button id="btn-sxh-exp-copy" type="button"
+            class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border border-slate-300 bg-white text-slate-800 hover:bg-slate-100 transition">
+            <i data-lucide="copy" class="w-4 h-4 text-teal-600"></i>
+            <span>Copy dán Google Sheets</span>
+          </button>
+          <button id="btn-sxh-exp-xlsx" type="button"
+            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-700 shadow-sm transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Tải file Excel (.xlsx)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script>
     (function () {
       'use strict';
@@ -7080,6 +7169,7 @@
         if (!text) return null;
 
         const result = {
+          sba: '',
           sex: null,
           age: '',
           weight: '',
@@ -7091,6 +7181,12 @@
           suggestedFever: null,
           abnormalExam: ''
         };
+
+        // 0. SBA / Medical Record Number (e.g. "-Số bệnh án: 26.038167" or "Mã hồ sơ bệnh án: 26.038167")
+        const sbaMatch = text.match(/(?:Số\s*bệnh\s*án|Mã\s*hồ\s*sơ\s*bệnh\s*án|SBA)\s*[:\-]\s*([A-Za-z0-9.\-\/]+)/i);
+        if (sbaMatch) {
+          result.sba = sbaMatch[1].trim();
+        }
 
         // 1. Sex & Age (e.g. "-Bệnh nhân Nam, 15 Tuổi" or "Bệnh nhân Nữ, 18 Tháng")
         const sexAgeMatch = text.match(/Bệnh\s*nhân\s*(Nam|Nữ)\s*[,\-–]?\s*(\d+(?:[.,]\d+)?\s*(?:tuổi|tháng|ngày))/i);
@@ -7390,6 +7486,11 @@
         );
 
         const filledLabels = [];
+        if (parsed.sba) {
+          const sbaEl = document.getElementById('input-sba');
+          if (sbaEl) sbaEl.value = parsed.sba;
+          filledLabels.push(`SBA ${parsed.sba}`);
+        }
         if (parsed.sex) {
           document.getElementById('input-sex').value = parsed.sex;
           filledLabels.push(parsed.sex === 'F' ? 'Nữ' : 'Nam');
@@ -7480,6 +7581,8 @@
         document.getElementById('input-patient-id').value = patientToEdit ? patientToEdit.id : '';
         document.getElementById('input-name').value = patientToEdit ? patientToEdit.name : '';
         document.getElementById('input-room').value = patientToEdit ? patientToEdit.room : '';
+        const sbaField = document.getElementById('input-sba');
+        if (sbaField) sbaField.value = patientToEdit ? (patientToEdit.sba || '') : '';
         document.getElementById('input-sex').value = patientToEdit ? (patientToEdit.sex || 'M') : 'M';
         document.getElementById('input-age').value = patientToEdit ? (patientToEdit.age || '') : '';
         document.getElementById('input-weight').value = patientToEdit && patientToEdit.weight ? patientToEdit.weight : '';
@@ -7929,6 +8032,7 @@
         const id = document.getElementById('input-patient-id').value;
         const name = document.getElementById('input-name').value.trim();
         const room = document.getElementById('input-room').value.trim().toUpperCase();
+        const sba = (document.getElementById('input-sba')?.value || '').trim();
         const sex = document.getElementById('input-sex').value;
         const age = document.getElementById('input-age').value.trim();
         const weightRaw = document.getElementById('input-weight').value;
@@ -7961,6 +8065,7 @@
           if (existing) {
             existing.name = name;
             existing.room = room;
+            existing.sba = sba;
             existing.sex = sex;
             existing.age = age;
             existing.weight = weight;
@@ -7982,6 +8087,7 @@
             createdAt: nowTs,
             name,
             room,
+            sba,
             sex,
             age,
             weight,
@@ -9557,6 +9663,536 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
           pullFromCloud(true, false);
         }
       }
+
+      // ======================== SXH SPREADSHEET EXPORT ========================
+      let sxhExportSelectedIds = new Set();
+
+      function extractRoomSortKey(roomStr) {
+        const s = String(roomStr || '').trim();
+        const m = s.match(/(\d+)/);
+        return { num: m ? parseInt(m[1], 10) : 999999, raw: s.toLowerCase() };
+      }
+
+      function formatRoomHeading(roomStr) {
+        const s = String(roomStr || '').trim();
+        if (!s) return 'Phòng khác';
+        if (/^phòng\b/i.test(s)) return s;
+        return `Phòng ${s.replace(/^P\.?\s*/i, '')}`;
+      }
+
+      function isSxhPatientAlert(p) {
+        if (!p) return false;
+        const warnCount = (p.warningSigns || []).length;
+        if (warnCount > 0) return true;
+        try {
+          const autoW = getAutoDetectedWarningIds(p);
+          if (autoW && autoW.detected && autoW.detected.length > 0) return true;
+        } catch (e) {}
+        for (const d of (p.days || [])) {
+          const samples = (d.labSamples && d.labSamples.length > 0) ? d.labSamples.map((s) => s.labs || {}) : [d.labs || {}];
+          for (const l of samples) {
+            if (l.plt !== undefined && l.plt < 100) return true;
+            if ((l.ast !== undefined && l.ast >= 400) || (l.alt !== undefined && l.alt >= 400)) return true;
+          }
+        }
+        return false;
+      }
+
+      function getSxhBucketForDay(patient, dayObj, idx) {
+        const onsetDateStr = patient.feverOnsetDate || (patient.feverOnset ? String(patient.feverOnset).slice(0, 10) : '');
+        let illnessDay = idx + 1;
+        if (onsetDateStr && dayObj && dayObj.dateKey) {
+          const d0 = new Date(onsetDateStr + 'T00:00:00');
+          const d1 = new Date(dayObj.dateKey + 'T00:00:00');
+          if (!Number.isNaN(d0.getTime()) && !Number.isNaN(d1.getTime())) {
+            const diffDays = Math.round((d1.getTime() - d0.getTime()) / (1000 * 60 * 60 * 24));
+            illnessDay = Math.max(1, diffDays + 1);
+          }
+        }
+        if (illnessDay <= 2) return 'N1-2';
+        if (illnessDay === 3) return 'N3';
+        if (illnessDay === 4) return 'N4';
+        if (illnessDay === 5) return 'N5';
+        if (illnessDay === 6) return 'N6';
+        return 'N7';
+      }
+
+      function formatCoreClsForSxhDay(dayObj) {
+        if (!dayObj) return '';
+        const lines = [];
+
+        const samples = (dayObj.labSamples && dayObj.labSamples.length > 0)
+          ? dayObj.labSamples
+          : (dayObj.labs && Object.keys(dayObj.labs).length > 0 ? [{ time: '', labs: dayObj.labs }] : []);
+
+        const liverBits = [];
+        let ns1Text = '';
+
+        samples.forEach((s) => {
+          const l = s.labs || {};
+          const ctmParts = [];
+          if (l.hct !== undefined) ctmParts.push(`Hct ${l.hct}%`);
+          if (l.plt !== undefined) ctmParts.push(`TC ${l.plt}`);
+          if (l.wbc !== undefined) ctmParts.push(`BC ${l.wbc}`);
+          if (ctmParts.length > 0) {
+            const tPrefix = s.time ? `${s.time}: ` : '';
+            lines.push(`${tPrefix}${ctmParts.join(' · ')}`);
+          }
+          if (l.ast !== undefined || l.alt !== undefined) {
+            const lv = [];
+            if (l.ast !== undefined) lv.push(`AST ${l.ast}`);
+            if (l.alt !== undefined) lv.push(`ALT ${l.alt}`);
+            const tPrefix = s.time ? `${s.time}: ` : '';
+            const lvStr = `${tPrefix}${lv.join(' / ')}`;
+            if (!liverBits.includes(lvStr)) liverBits.push(lvStr);
+          }
+          if (l.ns1 && !ns1Text) {
+            ns1Text = /dương|pos|\+/i.test(String(l.ns1)) ? 'NS1 (+)' : (/âm|neg|\-/i.test(String(l.ns1)) ? 'NS1 (-)' : `NS1: ${l.ns1}`);
+          }
+        });
+
+        const topL = dayObj.labs || {};
+        if (liverBits.length === 0 && (topL.ast !== undefined || topL.alt !== undefined)) {
+          const lv = [];
+          if (topL.ast !== undefined) lv.push(`AST ${topL.ast}`);
+          if (topL.alt !== undefined) lv.push(`ALT ${topL.alt}`);
+          liverBits.push(lv.join(' / '));
+        }
+        if (!ns1Text && topL.ns1) {
+          ns1Text = /dương|pos|\+/i.test(String(topL.ns1)) ? 'NS1 (+)' : (/âm|neg|\-/i.test(String(topL.ns1)) ? 'NS1 (-)' : `NS1: ${topL.ns1}`);
+        }
+
+        const usLines = [];
+        (dayObj.imaging || []).forEach((im) => {
+          const txt = String(im || '').trim();
+          if (!txt) return;
+          if (!ns1Text && /ns1/i.test(txt)) {
+            ns1Text = /dương|pos|\+/i.test(txt) ? 'NS1 (+)' : (/âm|neg|\-/i.test(txt) ? 'NS1 (-)' : txt);
+          }
+          if (/siêu âm|dày thành túi mật|dịch ổ bụng|dịch màng phổi|tràn dịch/i.test(txt)) {
+            const cleanUs = txt.replace(/^\d{1,2}:\d{2}\s*·\s*/, '').replace(/^Siêu âm\s*ổ\s*bụng\s*:\s*/i, 'SA bụng: ').trim();
+            if (!usLines.includes(cleanUs)) usLines.push(cleanUs);
+          }
+          if (liverBits.length === 0 && /AST|ALT/i.test(txt)) {
+            const mAst = txt.match(/AST[^0-9]*([0-9]+(?:[.,][0-9]+)?)/i);
+            const mAlt = txt.match(/ALT[^0-9]*([0-9]+(?:[.,][0-9]+)?)/i);
+            const lv = [];
+            if (mAst) lv.push(`AST ${mAst[1].replace(',', '.')}`);
+            if (mAlt) lv.push(`ALT ${mAlt[1].replace(',', '.')}`);
+            if (lv.length > 0) liverBits.push(lv.join(' / '));
+          }
+        });
+
+        if (ns1Text) lines.push(ns1Text);
+        liverBits.forEach((lv) => lines.push(lv));
+        usLines.forEach((u) => lines.push(u));
+
+        return lines.join('\n');
+      }
+
+      function buildSxhExportDataset() {
+        const selected = state.patients
+          .filter((p) => p.isDengue && sxhExportSelectedIds.has(p.id))
+          .sort((a, b) => {
+            const ra = extractRoomSortKey(a.room);
+            const rb = extractRoomSortKey(b.room);
+            if (ra.num !== rb.num) return ra.num - rb.num;
+            if (ra.raw !== rb.raw) return ra.raw.localeCompare(rb.raw, 'vi');
+            return String(a.name || '').localeCompare(String(b.name || ''), 'vi');
+          });
+
+        const roomGroups = [];
+        const roomMap = new Map();
+        let alertCount = 0;
+
+        selected.forEach((p) => {
+          const roomLabel = formatRoomHeading(p.room);
+          if (!roomMap.has(roomLabel)) {
+            const g = { roomLabel, rows: [] };
+            roomMap.set(roomLabel, g);
+            roomGroups.push(g);
+          }
+          const isAlert = isSxhPatientAlert(p);
+          if (isAlert) alertCount += 1;
+
+          const buckets = { 'N1-2': [], 'N3': [], 'N4': [], 'N5': [], 'N6': [], 'N7': [] };
+          const sortedDays = (p.days || []).slice().sort((a, b) => String(a.dateKey || '').localeCompare(String(b.dateKey || '')));
+          sortedDays.forEach((d, idx) => {
+            const cellText = formatCoreClsForSxhDay(d);
+            if (!cellText) return;
+            const bKey = getSxhBucketForDay(p, d, idx);
+            buckets[bKey].push(cellText);
+          });
+
+          const fi = p.feverOnset ? computeFeverTimeline(p.feverOnset, p.feverOnsetPeriod, p.feverOnsetExactTime) : null;
+          const feverDateStr = fi
+            ? `${fi.periodLabel} ${String(fi.onset.getDate()).padStart(2, '0')}/${String(fi.onset.getMonth() + 1).padStart(2, '0')} (${fi.stageShortLabel})`
+            : (p.feverOnsetDate ? p.feverOnsetDate.split('-').reverse().join('/') : '');
+
+          roomMap.get(roomLabel).rows.push({
+            id: p.id,
+            sba: p.sba || '',
+            name: maskName(p.name || ''),
+            age: p.age || '',
+            weight: p.weight ? `${p.weight} kg` : '',
+            feverDate: feverDateStr,
+            isAlert,
+            n12: buckets['N1-2'].join('\n'),
+            n3: buckets['N3'].join('\n'),
+            n4: buckets['N4'].join('\n'),
+            n5: buckets['N5'].join('\n'),
+            n6: buckets['N6'].join('\n'),
+            n7: buckets['N7'].join('\n')
+          });
+        });
+
+        return {
+          totalPatients: selected.length,
+          totalRooms: roomGroups.length,
+          alertCount,
+          roomGroups
+        };
+      }
+
+      function renderSxhExportModal() {
+        const sxhPatients = state.patients
+          .filter((p) => p.isDengue)
+          .sort((a, b) => {
+            const ra = extractRoomSortKey(a.room);
+            const rb = extractRoomSortKey(b.room);
+            if (ra.num !== rb.num) return ra.num - rb.num;
+            return ra.raw.localeCompare(rb.raw, 'vi');
+          });
+
+        const checklistEl = document.getElementById('sxh-exp-checklist');
+        const previewEl = document.getElementById('sxh-exp-preview');
+        if (!checklistEl || !previewEl) return;
+
+        if (sxhPatients.length === 0) {
+          checklistEl.innerHTML = `<div class="col-span-full text-xs text-slate-500 py-3 text-center bg-slate-50 rounded-xl border border-dashed border-slate-200">Hiện chưa có bệnh nhân nào đang bật chế độ Sốt xuất huyết.</div>`;
+        } else {
+          checklistEl.innerHTML = sxhPatients.map((p) => {
+            const checked = sxhExportSelectedIds.has(p.id);
+            const fi = p.feverOnset ? computeFeverTimeline(p.feverOnset, p.feverOnsetPeriod, p.feverOnsetExactTime) : null;
+            const alert = isSxhPatientAlert(p);
+            return `
+              <label class="flex items-center gap-2 px-2.5 py-2 rounded-xl border ${checked ? 'border-rose-300 bg-rose-50/60' : 'border-slate-200 bg-white'} cursor-pointer select-none hover:border-rose-300 transition">
+                <input type="checkbox" class="sxh-exp-chk rounded border-slate-300 text-rose-600 focus:ring-rose-500" data-pid="${escapeHtml(p.id)}" ${checked ? 'checked' : ''}>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-bold text-slate-900 truncate flex items-center gap-1">
+                    <span>${escapeHtml(maskName(p.name))}</span>
+                    ${alert ? '<span class="text-[10px] px-1 py-0.2 rounded bg-rose-100 text-rose-700 font-bold shrink-0">Lưu ý</span>' : ''}
+                  </div>
+                  <div class="text-[10px] text-slate-500 truncate">${escapeHtml(formatRoomHeading(p.room))}${fi ? ` · ${escapeHtml(fi.stageShortLabel)}` : ''}${p.sba ? ` · SBA ${escapeHtml(p.sba)}` : ''}</div>
+                </div>
+              </label>
+            `;
+          }).join('');
+        }
+
+        const ds = buildSxhExportDataset();
+        const kTotal = document.getElementById('sxh-exp-kpi-total');
+        const kRooms = document.getElementById('sxh-exp-kpi-rooms');
+        const kAlert = document.getElementById('sxh-exp-kpi-alert');
+        if (kTotal) kTotal.textContent = String(ds.totalPatients);
+        if (kRooms) kRooms.textContent = String(ds.totalRooms);
+        if (kAlert) kAlert.textContent = String(ds.alertCount);
+
+        if (ds.totalPatients === 0) {
+          previewEl.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">Chọn ít nhất 1 bệnh nhân Sốt xuất huyết để xem trước bảng.</div>`;
+        } else {
+          const bodyRows = [];
+          ds.roomGroups.forEach((g) => {
+            bodyRows.push(`<tr class="bg-teal-50/90"><td colspan="11" class="px-2.5 py-1.5 font-extrabold text-teal-900 text-[11px] border-y border-teal-200">${escapeHtml(g.roomLabel)}</td></tr>`);
+            g.rows.forEach((r) => {
+              const rowCls = r.isAlert ? 'bg-rose-50/40' : 'bg-white';
+              const cell = (v) => `<td class="px-2 py-1.5 align-top border-r border-b border-slate-200 whitespace-pre-line text-[10px] leading-snug text-slate-700 min-w-[95px]">${escapeHtml(v || '')}</td>`;
+              bodyRows.push(`
+                <tr class="${rowCls}">
+                  <td class="px-2 py-1.5 align-top border-r border-b border-slate-200 text-[10px] text-slate-600 whitespace-nowrap">${escapeHtml(r.sba)}</td>
+                  <td class="px-2 py-1.5 align-top border-r border-b border-slate-200 text-[11px] font-bold ${r.isAlert ? 'text-rose-700' : 'text-slate-900'} whitespace-nowrap">${escapeHtml(r.name)}</td>
+                  <td class="px-2 py-1.5 align-top border-r border-b border-slate-200 text-[10px] text-slate-700 whitespace-nowrap">${escapeHtml(r.age)}</td>
+                  <td class="px-2 py-1.5 align-top border-r border-b border-slate-200 text-[10px] text-slate-700 whitespace-nowrap">${escapeHtml(r.weight)}</td>
+                  <td class="px-2 py-1.5 align-top border-r border-b border-slate-200 text-[10px] text-slate-700 whitespace-nowrap">${escapeHtml(r.feverDate)}</td>
+                  ${cell(r.n12)}${cell(r.n3)}${cell(r.n4)}${cell(r.n5)}${cell(r.n6)}${cell(r.n7)}
+                </tr>
+              `);
+            });
+          });
+          previewEl.innerHTML = `
+            <table class="w-full border-collapse text-left">
+              <thead class="sticky top-0 bg-slate-800 text-white text-[10px] uppercase">
+                <tr>
+                  <th class="px-2 py-2 border-r border-slate-700">SBA</th>
+                  <th class="px-2 py-2 border-r border-slate-700">Họ tên</th>
+                  <th class="px-2 py-2 border-r border-slate-700">Tuổi</th>
+                  <th class="px-2 py-2 border-r border-slate-700">Cân nặng</th>
+                  <th class="px-2 py-2 border-r border-slate-700">Ngày sốt</th>
+                  <th class="px-2 py-2 border-r border-slate-700">N1-2</th>
+                  <th class="px-2 py-2 border-r border-slate-700">N3</th>
+                  <th class="px-2 py-2 border-r border-slate-700">N4</th>
+                  <th class="px-2 py-2 border-r border-slate-700">N5</th>
+                  <th class="px-2 py-2 border-r border-slate-700">N6</th>
+                  <th class="px-2 py-2">N7</th>
+                </tr>
+              </thead>
+              <tbody>${bodyRows.join('')}</tbody>
+            </table>
+          `;
+        }
+        lucide.createIcons();
+      }
+
+      function openSxhExportModal() {
+        sxhExportSelectedIds = new Set(state.patients.filter((p) => p.isDengue).map((p) => p.id));
+        const modal = document.getElementById('modal-sxh-export');
+        if (!modal) return;
+        renderSxhExportModal();
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeSxhExportModal() {
+        const modal = document.getElementById('modal-sxh-export');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      async function exportSxhToXlsx() {
+        const ds = buildSxhExportDataset();
+        if (ds.totalPatients === 0) {
+          showToast('Vui lòng chọn ít nhất 1 bệnh nhân Sốt xuất huyết', 'error');
+          return;
+        }
+        const now = new Date();
+        const dd = String(now.getDate()).padStart(2, '0');
+        const mm = String(now.getMonth() + 1).padStart(2, '0');
+        const yyyy = now.getFullYear();
+        const dateStr = `${dd}/${mm}/${yyyy}`;
+        const fileName = `Bang_Theo_Doi_SXH_${dd}${mm}${yyyy}.xlsx`;
+
+        if (typeof ExcelJS === 'undefined') {
+          const tsv = buildSxhTsv(ds, dateStr);
+          const blob = new Blob(['\uFEFF' + tsv], { type: 'text/tab-separated-values;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `Bang_Theo_Doi_SXH_${dd}${mm}${yyyy}.tsv`;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast('Đã tải bảng SXH (chế độ ngoại tuyến .tsv)');
+          return;
+        }
+
+        try {
+          const wb = new ExcelJS.Workbook();
+          wb.creator = 'Đi Buồng Pro';
+          wb.created = now;
+          const ws = wb.addWorksheet('Theo dõi SXH', {
+            pageSetup: {
+              paperSize: 9,
+              orientation: 'landscape',
+              fitToPage: true,
+              fitToWidth: 1,
+              fitToHeight: 0,
+              margins: { left: 0.3, right: 0.3, top: 0.4, bottom: 0.4, header: 0.2, footer: 0.2 }
+            }
+          });
+
+          ws.columns = [
+            { width: 2 },
+            { width: 13 },
+            { width: 22 },
+            { width: 11 },
+            { width: 11 },
+            { width: 18 },
+            { width: 20 },
+            { width: 20 },
+            { width: 20 },
+            { width: 20 },
+            { width: 20 },
+            { width: 20 }
+          ];
+
+          const thinBorder = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+          };
+
+          ws.mergeCells('B2:L2');
+          const titleCell = ws.getCell('B2');
+          titleCell.value = `BẢNG THEO DÕI BỆNH NHÂN SỐT XUẤT HUYẾT • NGÀY ${dateStr}`;
+          titleCell.font = { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } };
+          titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFBE123C' } };
+          titleCell.alignment = { vertical: 'middle', horizontal: 'center' };
+          ws.getRow(2).height = 28;
+
+          const kpiDefs = [
+            { top: 'B4:C4', bot: 'B5:C5', label: 'TỔNG SỐ BỆNH NHÂN', val: ds.totalPatients, bg: 'FFF1F5F9', fg: 'FF0F172A' },
+            { top: 'F4:H4', bot: 'F5:H5', label: 'SỐ PHÒNG CÓ BỆNH NHÂN', val: ds.totalRooms, bg: 'FFF0FDFA', fg: 'FF0F766E' },
+            { top: 'J4:L4', bot: 'J5:L5', label: 'CA CẦN LƯU Ý LÂM SÀNG', val: ds.alertCount, bg: 'FFFFF1F2', fg: 'FFBE123C' }
+          ];
+          ws.getRow(4).height = 19;
+          ws.getRow(5).height = 24;
+          kpiDefs.forEach((k) => {
+            ws.mergeCells(k.top);
+            ws.mergeCells(k.bot);
+            const cTop = ws.getCell(k.top.split(':')[0]);
+            const cBot = ws.getCell(k.bot.split(':')[0]);
+            cTop.value = k.label;
+            cTop.font = { name: 'Arial', size: 9, bold: true, color: { argb: k.fg } };
+            cTop.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: k.bg } };
+            cTop.alignment = { vertical: 'middle', horizontal: 'center' };
+            cBot.value = k.val;
+            cBot.font = { name: 'Arial', size: 14, bold: true, color: { argb: k.fg } };
+            cBot.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: k.bg } };
+            cBot.alignment = { vertical: 'middle', horizontal: 'center' };
+          });
+
+          const headers = ['SBA', 'Họ tên', 'Tuổi', 'Cân nặng', 'Ngày sốt', 'N1-2', 'N3', 'N4', 'N5', 'N6', 'N7'];
+          const hdrRow = ws.getRow(7);
+          hdrRow.height = 24;
+          headers.forEach((h, i) => {
+            const cell = hdrRow.getCell(i + 2);
+            cell.value = h;
+            cell.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+            cell.alignment = { vertical: 'middle', horizontal: 'center' };
+            cell.border = thinBorder;
+          });
+
+          let curRow = 8;
+          ds.roomGroups.forEach((g) => {
+            ws.mergeCells(curRow, 2, curRow, 12);
+            const rRow = ws.getRow(curRow);
+            rRow.height = 21;
+            const rc = rRow.getCell(2);
+            rc.value = g.roomLabel;
+            rc.font = { name: 'Arial', size: 10, bold: true, color: { argb: 'FF0F766E' } };
+            rc.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFCCFBF1' } };
+            rc.alignment = { vertical: 'middle', horizontal: 'left' };
+            for (let col = 2; col <= 12; col++) {
+              rRow.getCell(col).border = thinBorder;
+            }
+            curRow += 1;
+
+            g.rows.forEach((r) => {
+              const vals = [r.sba, r.name, r.age, r.weight, r.feverDate, r.n12, r.n3, r.n4, r.n5, r.n6, r.n7];
+              const dRow = ws.getRow(curRow);
+              const maxLines = Math.max(1, ...vals.map((v) => String(v || '').split('\n').length));
+              dRow.height = Math.max(22, maxLines * 14 + 6);
+              vals.forEach((v, idx) => {
+                const c = dRow.getCell(idx + 2);
+                c.value = v || '';
+                c.font = {
+                  name: 'Arial',
+                  size: 9.5,
+                  bold: idx === 1,
+                  color: { argb: (idx === 1 && r.isAlert) ? 'FFBE123C' : 'FF0F172A' }
+                };
+                if (r.isAlert) {
+                  c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFFF1F2' } };
+                }
+                c.alignment = {
+                  vertical: 'top',
+                  horizontal: idx >= 5 ? 'left' : (idx === 1 ? 'left' : 'center'),
+                  wrapText: true
+                };
+                c.border = thinBorder;
+              });
+              curRow += 1;
+            });
+          });
+
+          const buffer = await wb.xlsx.writeBuffer();
+          const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = fileName;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          URL.revokeObjectURL(url);
+          showToast(`Đã tải ${fileName} (${ds.totalPatients} BN SXH)`);
+        } catch (err) {
+          console.error(err);
+          showToast('Lỗi tạo file Excel — thử dùng nút Copy dán Google Sheets', 'error');
+        }
+      }
+
+      function buildSxhTsv(ds, dateStr) {
+        const cleanCell = (v) => String(v || '').replace(/\t/g, ' ').replace(/\r?\n/g, ' | ');
+        const lines = [];
+        lines.push(`BẢNG THEO DÕI BỆNH NHÂN SỐT XUẤT HUYẾT • NGÀY ${dateStr}`);
+        lines.push(`TỔNG SỐ BỆNH NHÂN: ${ds.totalPatients}\t\tSỐ PHÒNG CÓ BỆNH NHÂN: ${ds.totalRooms}\t\tCA CẦN LƯU Ý LÂM SÀNG: ${ds.alertCount}`);
+        lines.push(['SBA', 'Họ tên', 'Tuổi', 'Cân nặng', 'Ngày sốt', 'N1-2', 'N3', 'N4', 'N5', 'N6', 'N7'].join('\t'));
+        ds.roomGroups.forEach((g) => {
+          lines.push(g.roomLabel);
+          g.rows.forEach((r) => {
+            lines.push([r.sba, r.name, r.age, r.weight, r.feverDate, r.n12, r.n3, r.n4, r.n5, r.n6, r.n7].map(cleanCell).join('\t'));
+          });
+        });
+        return lines.join('\n');
+      }
+
+      async function copySxhTableToClipboard() {
+        const ds = buildSxhExportDataset();
+        if (ds.totalPatients === 0) {
+          showToast('Vui lòng chọn ít nhất 1 bệnh nhân Sốt xuất huyết', 'error');
+          return;
+        }
+        const now = new Date();
+        const dateStr = `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+        const tsv = buildSxhTsv(ds, dateStr);
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(tsv);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = tsv;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+          }
+          showToast(`Đã copy bảng ${ds.totalPatients} BN SXH — mở Google Sheets và bấm Dán (Ctrl+V)!`);
+        } catch (e) {
+          showToast('Không thể copy tự động — hãy dùng nút Tải file Excel (.xlsx)', 'error');
+        }
+      }
+
+      document.getElementById('btn-open-sxh-export')?.addEventListener('click', openSxhExportModal);
+      document.getElementById('btn-close-sxh-export')?.addEventListener('click', closeSxhExportModal);
+      document.getElementById('modal-sxh-export')?.addEventListener('click', (e) => {
+        if (e.target.id === 'modal-sxh-export') closeSxhExportModal();
+      });
+      document.getElementById('btn-sxh-exp-all')?.addEventListener('click', () => {
+        sxhExportSelectedIds = new Set(state.patients.filter((p) => p.isDengue).map((p) => p.id));
+        renderSxhExportModal();
+      });
+      document.getElementById('btn-sxh-exp-none')?.addEventListener('click', () => {
+        sxhExportSelectedIds.clear();
+        renderSxhExportModal();
+      });
+      document.getElementById('sxh-exp-checklist')?.addEventListener('change', (e) => {
+        const chk = e.target.closest('.sxh-exp-chk');
+        if (!chk) return;
+        const pid = chk.getAttribute('data-pid');
+        if (chk.checked) sxhExportSelectedIds.add(pid);
+        else sxhExportSelectedIds.delete(pid);
+        renderSxhExportModal();
+      });
+      document.getElementById('btn-sxh-exp-xlsx')?.addEventListener('click', exportSxhToXlsx);
+      document.getElementById('btn-sxh-exp-copy')?.addEventListener('click', copySxhTableToClipboard);
+
     })();
   </script>
 </body>
