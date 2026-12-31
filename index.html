@@ -444,10 +444,7 @@
               <i data-lucide="calendar-check-2" class="w-4 h-4 text-teal-600"></i>
               Các ngày đã tóm tắt (sẽ tự động lọc bỏ nếu dán lặp):
             </span>
-            <button id="btn-fill-demo-text" type="button"
-              class="text-xs font-semibold text-teal-700 hover:text-teal-800 bg-teal-50 hover:bg-teal-100 px-2.5 py-1 rounded-lg transition">
-              Dán thử dữ liệu mẫu (có cả ngày cũ + ngày mới)
-            </button>
+
           </div>
           <div id="ingest-existing-dates" class="flex flex-wrap gap-1.5 mt-2">
             <!-- Date pills -->
@@ -490,10 +487,7 @@
             <label for="ingest-textarea" class="text-xs font-semibold text-slate-700">
               Hoặc dán / chỉnh sửa văn bản bệnh án đã trích xuất từ HIS / PDF / Ảnh:
             </label>
-            <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
-              <input id="chk-merge-same-day" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
-              <span>Cho phép gộp thêm dòng mới trong cùng ngày gần nhất</span>
-            </label>
+            <span class="text-[11px] font-medium text-teal-700">✨ Tự động cộng dồn thông minh &amp; lọc trùng trong cùng ngày</span>
           </div>
           <textarea id="ingest-textarea" rows="8"
             placeholder="Ví dụ:&#10;26/12/2026 08:00: Sốt 39.2C, ho đàm nhiều, thở 42 l/p, SpO2 96%. WBC 16.5, NEU 74%, CRP 48. Ceftriaxone 0.8g TMC.&#10;27/12/2026 08:30: Giảm sốt 37.8C, ăn khá hơn. Tiếp tục Ceftriaxone 0.8g TMC.&#10;28/12/2026 08:00: Hết sốt 24h, bé chơi, SpO2 99%. WBC 10.4, CRP 14."
@@ -515,14 +509,7 @@
         <div id="ingest-quick-counts-bar" class="hidden px-5 py-2 bg-teal-50/80 border-b border-teal-200/70 flex flex-wrap items-center justify-between gap-2 text-xs">
           <!-- Populated dynamically with quick counts before Save -->
         </div>
-        <div class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
-        <button id="btn-copy-clean-prompt" type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition"
-          title="Chỉ copy phần ngày mới chưa tóm tắt (đã ẩn danh) để gửi AI nếu cần">
-          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
-          <span>Copy ngày mới (ẩn danh) gửi AI</span>
-        </button>
-
+        <div class="px-5 py-3.5 flex flex-wrap items-center justify-end gap-2">
         <div class="flex items-center gap-2">
           <button id="btn-cancel-ingest-modal" type="button"
             class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-200/70 transition">Đóng</button>
@@ -2396,7 +2383,9 @@
         pedToolsExpanded: false,
         dengueToolsExpanded: false,
         diagHistoryOpenMap: {},
+        tempChartOpenMap: {},
         rbcHintExpandedMap: {},
+        expandedImagingMap: {},
         clinicalAlertFilter: 'all' // 'all' | 'long_fever' | 'long_abx'
       };
 
@@ -2415,6 +2404,7 @@
       let pendingIngestResult = null;
       let confirmCallback = null;
       let activeDengueChart = null;
+      let activeTempChart = null;
 
       // --- Ingest Safety Suite: 1-Tap Undo, Wrong-Patient Guard & Quick Counts ---
       const INGEST_UNDO_SESSION_KEY = 'di_buong_pro_ingest_undo_v1';
@@ -2636,11 +2626,13 @@
         if (ultrasounds > 0) parts.push(`+${ultrasounds} Siêu âm`);
         if (otherImaging > 0) parts.push(`+${otherImaging} CĐHA`);
         if (medNames.size > 0) parts.push(`+${medNames.size} thuốc`);
+        const newVitalsCount = countNewVitalsEntries(patient && patient.vitalsLog, result && result.vitalsLog);
+        if (newVitalsCount > 0) parts.push(`+${newVitalsCount} cữ sinh hiệu`);
 
         return {
           parts,
           text: parts.join(' · '),
-          totalCount: clinicalVisits + cbcSamples + chemLabs + checkedUnknownCount + ultrasounds + otherImaging + medNames.size
+          totalCount: clinicalVisits + cbcSamples + chemLabs + checkedUnknownCount + ultrasounds + otherImaging + medNames.size + newVitalsCount
         };
       }
 
@@ -3789,7 +3781,11 @@
 
           // Preserve user-edited orderChanges if explicitly edited manually
           if (d._manualOrderChanges) {
-            prevInpatientMap = currMap;
+            if (currMap.size > 0) prevInpatientMap = currMap;
+            continue;
+          }
+          // Skip lab-only days so previous day's active meds aren't wiped
+          if (currList.length === 0 && (d.cancelNotes || []).length === 0) {
             continue;
           }
 
@@ -4081,15 +4077,21 @@
             });
 
             allMeds.forEach((m) => {
+              const doseTime = extractEarliestDoseTime(m.raw || m.detail, entry.time);
+              const medWithTime = { ...m, firstDoseTime: doseTime };
               const existingIdx = day.inpatientMeds.findIndex((x) => x.name === m.name);
               if (existingIdx === -1) {
-                day.inpatientMeds.push(m);
+                day.inpatientMeds.push(medWithTime);
               } else {
-                // Keep explicitDayNum if either has it, prefer hospital detail if switched
+                // Keep explicitDayNum if either has it, keep earliest firstDoseTime, prefer hospital detail if switched
                 const prev = day.inpatientMeds[existingIdx];
+                const earliestTime = (prev.firstDoseTime && doseTime)
+                  ? (doseTime < prev.firstDoseTime ? doseTime : prev.firstDoseTime)
+                  : (prev.firstDoseTime || doseTime);
                 day.inpatientMeds[existingIdx] = {
                   ...prev,
-                  ...m,
+                  ...medWithTime,
+                  firstDoseTime: earliestTime,
                   explicitDayNum: m.explicitDayNum || prev.explicitDayNum
                 };
               }
@@ -4121,6 +4123,7 @@
               category: m.category,
               explicitDayNum: m.explicitDayNum,
               isPatientSupplied: m.isPatientSupplied,
+              firstDoseTime: m.firstDoseTime || extractEarliestDoseTime(m.raw || m.detail, '08:00'),
               detail: m.detail
             }));
           day.supportMeds = day.inpatientMeds
@@ -4151,6 +4154,275 @@
           .trim();
       }
 
+
+      // --- Nursing Vitals (.CSST<...>) & Exact-Hour Antibiotic Timeline Helpers ---
+      function normalizeClockHHMM(timeStr) {
+        const m = String(timeStr || '').trim().match(/^([01]?\d|2[0-3]):([0-5]\d)$/);
+        if (!m) return '';
+        return `${String(Number(m[1])).padStart(2, '0')}:${m[2]}`;
+      }
+
+      function extractEarliestDoseTime(orderText, fallbackTime = '08:00') {
+        const raw = String(orderText || '');
+        // Strip dosing intervals (e.g. "mỗi 8h", "cách 6h", "8h/lần", "20ml/h") so they aren't misread as clock times
+        const cleaned = raw
+          .replace(/(?:mỗi|cách|sau|trong)\s*\d+\s*(?:h|giờ)\b/gi, ' ')
+          .replace(/\b\d+\s*(?:h|giờ)\s*\/\s*lần\b/gi, ' ')
+          .replace(/\b\d+(?:[.,]\d+)?\s*(?:ml|mg|mcg|đv|ui)\s*\/\s*(?:h|giờ)\b/gi, ' ');
+
+        const candidates = [];
+        // Match Vietnamese clock times like "22h20", "8h", "8h30", "(8h-16h)", "lúc 8h - 16h"
+        const hRe = /(?:^|[^\dA-Za-zÀ-ỹ\/])([01]?\d|2[0-3])\s*[hH]\s*([0-5]\d)?(?=$|[^\dA-Za-zÀ-ỹ])/g;
+        let m;
+        while ((m = hRe.exec(cleaned)) !== null) {
+          const hh = Number(m[1]);
+          const mm = m[2] ? Number(m[2]) : 0;
+          if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+            candidates.push(hh * 60 + mm);
+          }
+        }
+        // Match standard HH:MM clock times like "08:00", "22:20"
+        const colonRe = /(?:^|[^\dA-Za-zÀ-ỹ\/])([01]?\d|2[0-3]):([0-5]\d)(?=$|[^\dA-Za-zÀ-ỹ])/g;
+        while ((m = colonRe.exec(cleaned)) !== null) {
+          const hh = Number(m[1]);
+          const mm = Number(m[2]);
+          if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
+            candidates.push(hh * 60 + mm);
+          }
+        }
+        if (candidates.length > 0) {
+          const earliest = Math.min(...candidates);
+          const hh = String(Math.floor(earliest / 60)).padStart(2, '0');
+          const mm = String(earliest % 60).padStart(2, '0');
+          return `${hh}:${mm}`;
+        }
+        return normalizeClockHHMM(fallbackTime) || '08:00';
+      }
+
+      function parseNursingVitalsFromHIS(rawText) {
+        if (!rawText) return [];
+        const text = String(rawText).replace(/\r\n/g, '\n');
+        // Split by timestamped nursing care entries: DD/MM/YYYY HH:MM:
+        const entryRe = /(\d{1,2}\/\d{1,2}\/\d{2,4})\s+(\d{1,2}:\d{2})\s*:/g;
+        const hits = [];
+        let m;
+        while ((m = entryRe.exec(text)) !== null) {
+          hits.push({
+            dateRaw: m[1],
+            timeRaw: m[2],
+            start: m.index,
+            bodyStart: m.index + m[0].length
+          });
+        }
+        if (hits.length === 0) return [];
+
+        const results = [];
+        for (let i = 0; i < hits.length; i++) {
+          const cur = hits[i];
+          const end = i + 1 < hits.length ? hits[i + 1].start : text.length;
+          const body = text.slice(cur.bodyStart, end);
+          const csstMatch = body.match(/\.CSST\s*<([^>]*)>/i);
+          if (!csstMatch) continue;
+          const inner = (csstMatch[1] || '').trim();
+          if (!inner) continue; // Skip empty .CSST<>
+
+          const [dStr, mStr, yStr] = String(cur.dateRaw || '').split('/');
+          const dateInfo = normalizeDateToken(dStr, mStr, yStr);
+          if (!dateInfo || !dateInfo.dateKey) continue;
+          const timeNorm = normalizeClockHHMM(cur.timeRaw);
+          if (!timeNorm) continue;
+
+          const tempM = inner.match(/Nhiệt\s*độ\s*[:=]?\s*(\d{2}(?:[.,]\d+)?)/i);
+          const hrM = inner.match(/Mạch\s*[:=]?\s*(\d{2,3})/i);
+          const rrM = inner.match(/Nhịp\s*thở\s*[:=]?\s*(\d{1,2})/i);
+          const bpM = inner.match(/Huyết\s*áp\s*[:=]?\s*(\d{2,3})\s*\/\s*(\d{2,3})/i);
+          const spo2M = inner.match(/SP?O2\s*[:=]?\s*(\d{2,3})/i);
+          const piM = inner.match(/\bPI\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i);
+
+          const tempVal = tempM ? parseFloat(tempM[1].replace(',', '.')) : null;
+          const validTemp = (tempVal !== null && !Number.isNaN(tempVal) && tempVal >= 34.0 && tempVal <= 43.5)
+            ? Math.round(tempVal * 10) / 10
+            : null;
+          const hrVal = hrM ? parseInt(hrM[1], 10) : null;
+          const rrVal = rrM ? parseInt(rrM[1], 10) : null;
+          const sbpVal = bpM ? parseInt(bpM[1], 10) : null;
+          const dbpVal = bpM ? parseInt(bpM[2], 10) : null;
+          const spo2Val = spo2M ? parseInt(spo2M[1], 10) : null;
+          const piVal = piM ? parseFloat(piM[1].replace(',', '.')) : null;
+
+          if (validTemp === null && hrVal === null && rrVal === null && sbpVal === null && spo2Val === null) continue;
+
+          results.push({
+            dateKey: dateInfo.dateKey,
+            dateLabel: dateInfo.dateLabel,
+            time: timeNorm,
+            temp: validTemp,
+            hr: hrVal,
+            rr: rrVal,
+            sbp: sbpVal,
+            dbp: dbpVal,
+            spo2: spo2Val,
+            pi: (piVal !== null && !Number.isNaN(piVal)) ? piVal : null
+          });
+        }
+        return mergeVitalsLogs([], results);
+      }
+
+      function mergeVitalsLogs(oldLog, newLog) {
+        const map = new Map();
+        const scoreEntry = (v) => ['temp', 'hr', 'rr', 'sbp', 'spo2', 'pi'].reduce((acc, k) => acc + (v && v[k] !== null && v[k] !== undefined ? 1 : 0), 0);
+        const add = (v) => {
+          if (!v || !v.dateKey || !v.time) return;
+          const tNorm = normalizeClockHHMM(v.time);
+          if (!tNorm) return;
+          const key = `${v.dateKey} ${tNorm}`;
+          const normalized = { ...v, time: tNorm };
+          if (!map.has(key) || scoreEntry(normalized) >= scoreEntry(map.get(key))) {
+            map.set(key, normalized);
+          }
+        };
+        (oldLog || []).forEach(add);
+        (newLog || []).forEach(add);
+        return Array.from(map.values()).sort((a, b) => `${a.dateKey} ${a.time}`.localeCompare(`${b.dateKey} ${b.time}`));
+      }
+
+      function countNewVitalsEntries(oldLog, newLog) {
+        if (!Array.isArray(newLog) || newLog.length === 0) return 0;
+        const oldKeys = new Set((oldLog || []).map((v) => `${v.dateKey} ${normalizeClockHHMM(v.time)}`));
+        let cnt = 0;
+        newLog.forEach((v) => {
+          const k = `${v.dateKey} ${normalizeClockHHMM(v.time)}`;
+          if (v && v.dateKey && v.time && !oldKeys.has(k)) {
+            oldKeys.add(k);
+            cnt += 1;
+          }
+        });
+        return cnt;
+      }
+
+      function vitalEntryToMs(dateKey, timeStr) {
+        if (!dateKey) return NaN;
+        const parts = String(dateKey).split('-').map(Number);
+        if (parts.length !== 3 || parts.some(Number.isNaN)) return NaN;
+        const tNorm = normalizeClockHHMM(timeStr) || '08:00';
+        const [hh, mm] = tNorm.split(':').map(Number);
+        return new Date(parts[0], parts[1] - 1, parts[2], hh, mm, 0, 0).getTime();
+      }
+
+      function computeFeverFreeStatus(vitalsLog) {
+        const FEVER_THRESHOLD = 37.5;
+        const temps = (vitalsLog || [])
+          .filter((v) => v && typeof v.temp === 'number' && !Number.isNaN(v.temp) && !Number.isNaN(vitalEntryToMs(v.dateKey, v.time)))
+          .slice()
+          .sort((a, b) => vitalEntryToMs(a.dateKey, a.time) - vitalEntryToMs(b.dateKey, b.time));
+        if (temps.length === 0) return null;
+
+        const latest = temps[temps.length - 1];
+        const maxTemp = Math.max(...temps.map((t) => t.temp));
+
+        if (latest.temp >= FEVER_THRESHOLD) {
+          return {
+            status: 'febrile',
+            badgeClass: 'bg-red-50 text-red-700 border-red-200',
+            label: `🔥 Đang sốt ${latest.temp.toFixed(1)}°C (${latest.time})`,
+            latest,
+            maxTemp,
+            count: temps.length
+          };
+        }
+
+        let lastFever = null;
+        for (let i = temps.length - 1; i >= 0; i--) {
+          if (temps[i].temp >= FEVER_THRESHOLD) {
+            lastFever = temps[i];
+            break;
+          }
+        }
+
+        if (!lastFever) {
+          return {
+            status: 'never_febrile',
+            badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            label: `✅ Không sốt từ lúc NV (max ${maxTemp.toFixed(1)}°C)`,
+            latest,
+            maxTemp,
+            count: temps.length
+          };
+        }
+
+        const diffHours = Math.max(0, Math.round((vitalEntryToMs(latest.dateKey, latest.time) - vitalEntryToMs(lastFever.dateKey, lastFever.time)) / 3600000));
+        if (diffHours < 24) {
+          return {
+            status: 'afebrile_lt24',
+            badgeClass: 'bg-orange-50 text-orange-800 border-orange-200',
+            label: `🔥 Sốt gần nhất ${lastFever.temp.toFixed(1)}°C (${diffHours}h trước)`,
+            latest,
+            lastFever,
+            diffHours,
+            maxTemp,
+            count: temps.length
+          };
+        }
+        if (diffHours < 48) {
+          return {
+            status: 'afebrile_24_47',
+            badgeClass: 'bg-sky-50 text-sky-800 border-sky-200',
+            label: `⏳ Hết sốt ${diffHours}h`,
+            latest,
+            lastFever,
+            diffHours,
+            maxTemp,
+            count: temps.length
+          };
+        }
+        return {
+          status: 'afebrile_48plus',
+          badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+          label: `✅ Hết sốt ${diffHours}h (≥48h)`,
+          latest,
+          lastFever,
+          diffHours,
+          maxTemp,
+          count: temps.length
+        };
+      }
+
+      function extractAntibioticChartMarkers(patient) {
+        const days = (patient && patient.days ? patient.days : [])
+          .slice()
+          .sort((a, b) => String(a.dateKey || '').localeCompare(String(b.dateKey || '')));
+        const seenAbx = new Set();
+        const markers = [];
+
+        days.forEach((d) => {
+          const list = Array.isArray(d.antibiotics) ? d.antibiotics : [];
+          list.forEach((ab) => {
+            if (!ab || !ab.name) return;
+            // Only mark true antibiotics (exclude corticoid from antibiotic markers)
+            if (ab.category && ab.category !== 'abx') return;
+            const normName = String(ab.name).trim().toLowerCase();
+            if (seenAbx.has(normName)) return;
+            seenAbx.add(normName);
+
+            const matchingInpatient = (d.inpatientMeds || []).find((m) => m && m.name && String(m.name).trim().toLowerCase() === normName);
+            const timeStr = normalizeClockHHMM(ab.firstDoseTime || (matchingInpatient && matchingInpatient.firstDoseTime))
+              || extractEarliestDoseTime(ab.detail || (matchingInpatient && (matchingInpatient.raw || matchingInpatient.detail)) || '', '08:00');
+            const ms = vitalEntryToMs(d.dateKey, timeStr);
+            if (!Number.isNaN(ms)) {
+              markers.push({
+                name: ab.name,
+                dateKey: d.dateKey,
+                dateLabel: d.dateLabel || d.dateKey,
+                time: timeStr,
+                ms
+              });
+            }
+          });
+        });
+
+        return markers.sort((a, b) => a.ms - b.ms);
+      }
+
       function splitFullMedicalRecordBlocks(rawText) {
         const text = String(rawText || '').replace(/\r\n/g, '\n');
         const headerRe = /^\s*\*{3}\s*([^\n*]+?)\s*(?:\*{3})?\s*$/gm;
@@ -4167,7 +4439,8 @@
           admissionExam: '',
           allergySheet: '',
           clinicalOrders: '',
-          labs: ''
+          labs: '',
+          nursingNotes: ''
         };
 
         for (let i = 0; i < matches.length; i++) {
@@ -4191,9 +4464,12 @@
           } else if (t.includes('KẾT QUẢ XÉT NGHIỆM')) {
             blocks.labs = '*** KẾT QUẢ XÉT NGHIỆM - THỦ THUẬT ***\n' + body;
             blocks.isFullRecord = true;
+          } else if (t.includes('GHI NHẬN CHĂM SÓC')) {
+            blocks.nursingNotes = body;
+            blocks.isFullRecord = true;
           }
           // Explicitly ignore: PHIẾU NHẬN ĐỊNH, BIÊN BẢN HỘI CHẨN, PHẪU THUẬT/VẬT TƯ,
-          // GHI NHẬN CHĂM SÓC (bỏ qua PI & SpO2), PHIẾU BÀN GIAO, MỤC TIÊU CHĂM SÓC
+          // PHIẾU BÀN GIAO, MỤC TIÊU CHĂM SÓC
         }
 
         // Only treat as multi-section Full Record if it contains clinical/lab or admin headers beyond standalone labs/orders
@@ -4267,7 +4543,228 @@
         return out.join('; ');
       }
 
-      function analyzeIncrementalIngest(patient, rawText, allowSameDayMerge) {
+      function mergeHISClinicalDaySmart(oldDay, newDay) {
+        const isFeverSummaryLine = (l) => /^🌡️\s*Sốt\s+/i.test(String(l || '').trim()) || /^Hết sốt$/i.test(String(l || '').trim());
+        const extractTimePrefix = (l) => {
+          const m = String(l || '').trim().match(/^(\d{2}:\d{2})\s*·/);
+          return m ? m[1] : null;
+        };
+
+        // 1. Merge rawLines deduplicated
+        const oldRawFp = new Set((oldDay.rawLines || []).map(normalizeLineFingerprint));
+        const mergedRawLines = [...(oldDay.rawLines || [])];
+        (newDay.rawLines || []).forEach((l) => {
+          const fp = normalizeLineFingerprint(l);
+          if (fp && !oldRawFp.has(fp)) {
+            oldRawFp.add(fp);
+            mergedRawLines.push(l);
+          }
+        });
+
+        // 2. Merge fever episodes by time + maxTemp + paracetamolCount
+        const oldEps = Array.isArray(oldDay.feverEpisodes) ? oldDay.feverEpisodes : [];
+        const newEps = Array.isArray(newDay.feverEpisodes) ? newDay.feverEpisodes : [];
+        const epByTime = new Map();
+        oldEps.forEach((ep) => {
+          if (ep && ep.time) epByTime.set(ep.time, { ...ep });
+        });
+        let addedFeverCount = 0;
+        let hasOverlappingEpTime = false;
+        newEps.forEach((ep) => {
+          if (!ep || !ep.time) return;
+          if (epByTime.has(ep.time)) {
+            hasOverlappingEpTime = true;
+            const prev = epByTime.get(ep.time);
+            if ((ep.temp || 0) > (prev.temp || 0)) {
+              epByTime.set(ep.time, { ...prev, temp: ep.temp });
+              addedFeverCount += 1;
+            }
+          } else {
+            epByTime.set(ep.time, { ...ep });
+            addedFeverCount += 1;
+          }
+        });
+        const mergedFeverEpisodes = Array.from(epByTime.values()).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+        const allTemps = [oldDay.maxTemp, newDay.maxTemp, ...mergedFeverEpisodes.map((e) => e.temp)].filter((t) => typeof t === 'number' && !Number.isNaN(t));
+        const mergedMaxTemp = allTemps.length > 0 ? Math.max(...allTemps) : null;
+        const oldPara = oldDay.paracetamolCount || 0;
+        const newPara = newDay.paracetamolCount || 0;
+        const mergedParaCount = hasOverlappingEpTime ? Math.max(oldPara, newPara) : (oldPara + newPara);
+
+        // 3. Merge clinicalSummary visits (preserve morning + append evening, deduplicate, sort by HH:MM)
+        const oldVisits = (oldDay.clinicalSummary || []).filter((l) => !isFeverSummaryLine(l));
+        const newVisits = (newDay.clinicalSummary || []).filter((l) => !isFeverSummaryLine(l));
+        const mergedVisits = [...oldVisits];
+        const visitFpSet = new Set(oldVisits.map(normalizeLineFingerprint));
+        const visitByTimeIdx = new Map();
+        oldVisits.forEach((v, idx) => {
+          const t = extractTimePrefix(v);
+          if (t) visitByTimeIdx.set(t, idx);
+        });
+
+        const freshLines = [];
+        newVisits.forEach((line) => {
+          const fp = normalizeLineFingerprint(line);
+          if (!fp || visitFpSet.has(fp)) return;
+          const t = extractTimePrefix(line);
+          if (t && visitByTimeIdx.has(t)) {
+            const idx = visitByTimeIdx.get(t);
+            if (line.length > mergedVisits[idx].length) {
+              mergedVisits[idx] = line;
+              visitFpSet.add(fp);
+              freshLines.push(line);
+            }
+          } else {
+            visitFpSet.add(fp);
+            mergedVisits.push(line);
+            if (t) visitByTimeIdx.set(t, mergedVisits.length - 1);
+            freshLines.push(line);
+          }
+        });
+
+        // Sort visits chronologically by HH:MM (keeping non-timestamped lines after)
+        mergedVisits.sort((a, b) => {
+          const ta = extractTimePrefix(a);
+          const tb = extractTimePrefix(b);
+          if (ta && tb) return ta.localeCompare(tb);
+          if (ta) return -1;
+          if (tb) return 1;
+          return 0;
+        });
+
+        let mergedFeverStatus = newDay.feverStatus || oldDay.feverStatus || '';
+        const finalClinicalSummary = [...mergedVisits];
+        if (mergedFeverEpisodes.length > 0) {
+          const times = mergedFeverEpisodes.map((e) => e.time).join(', ');
+          const maxT = mergedMaxTemp ? `${mergedMaxTemp}°C` : '';
+          const paraTxt = mergedParaCount > 0 ? ` · Paracetamol x${mergedParaCount}` : '';
+          const feverLine = `🌡️ Sốt ${mergedFeverEpisodes.length} cơn (max ${maxT} lúc ${times}${paraTxt})`;
+          mergedFeverStatus = mergedMaxTemp >= 38.5 ? 'Sốt cao (≥ 38.5°C)' : 'Sốt nhẹ (37.5 – 38.4°C)';
+          finalClinicalSummary.unshift(feverLine);
+          if (addedFeverCount > 0) freshLines.unshift(feverLine);
+        } else {
+          // Keep existing consolidated fever line if oldDay had one without structured feverEpisodes
+          const oldFeverLine = (oldDay.clinicalSummary || []).find((l) => /^🌡️\s*Sốt\s+/i.test(String(l || '').trim()));
+          const newFeverLine = (newDay.clinicalSummary || []).find((l) => /^🌡️\s*Sốt\s+/i.test(String(l || '').trim()));
+          if (newFeverLine && (!oldFeverLine || normalizeLineFingerprint(newFeverLine) !== normalizeLineFingerprint(oldFeverLine))) {
+            finalClinicalSummary.unshift(newFeverLine);
+            freshLines.unshift(newFeverLine);
+          } else if (oldFeverLine) {
+            finalClinicalSummary.unshift(oldFeverLine);
+          } else if (mergedFeverStatus === 'Hết sốt' && !finalClinicalSummary.some((l) => /hết sốt|không sốt/i.test(l))) {
+            finalClinicalSummary.unshift('Hết sốt');
+          }
+        }
+
+        // 4. Merge inpatientMeds cumulatively by canonical name
+        const medsMap = new Map();
+        (oldDay.inpatientMeds || []).forEach((m) => {
+          if (m && m.name) medsMap.set(String(m.name).toLowerCase(), { ...m });
+        });
+        let addedOrChangedMeds = 0;
+        (newDay.inpatientMeds || []).forEach((m) => {
+          if (!m || !m.name) return;
+          const k = String(m.name).toLowerCase();
+          if (!medsMap.has(k)) {
+            medsMap.set(k, { ...m });
+            addedOrChangedMeds += 1;
+            freshLines.push(`Thuốc: ${m.name}`);
+          } else {
+            const prev = medsMap.get(k);
+            const mergedTime = (prev.firstDoseTime && m.firstDoseTime)
+              ? (m.firstDoseTime < prev.firstDoseTime ? m.firstDoseTime : prev.firstDoseTime)
+              : (prev.firstDoseTime || m.firstDoseTime);
+            const updated = {
+              ...prev,
+              ...m,
+              firstDoseTime: mergedTime,
+              explicitDayNum: m.explicitDayNum || prev.explicitDayNum
+            };
+            if (prev.detail !== updated.detail || prev.explicitDayNum !== updated.explicitDayNum || prev.qtyNum !== updated.qtyNum) {
+              medsMap.set(k, updated);
+              addedOrChangedMeds += 1;
+            }
+          }
+        });
+        const mergedInpatientMeds = Array.from(medsMap.values());
+
+        // Rebuild antibiotics & supportMeds cumulatively
+        const abxMap = new Map();
+        (oldDay.antibiotics || []).forEach((a) => {
+          if (a && a.name) abxMap.set(String(a.name).toLowerCase(), { ...a });
+        });
+        mergedInpatientMeds
+          .filter((m) => m.category === 'abx' || m.category === 'corticoid')
+          .forEach((m) => {
+            const k = String(m.name).toLowerCase();
+            const prev = abxMap.get(k) || {};
+            abxMap.set(k, {
+              name: m.name,
+              category: m.category,
+              explicitDayNum: m.explicitDayNum || prev.explicitDayNum,
+              isPatientSupplied: m.isPatientSupplied,
+              firstDoseTime: (prev.firstDoseTime && m.firstDoseTime)
+                ? (m.firstDoseTime < prev.firstDoseTime ? m.firstDoseTime : prev.firstDoseTime)
+                : (prev.firstDoseTime || m.firstDoseTime),
+              detail: m.detail || prev.detail
+            });
+          });
+        const mergedAntibiotics = Array.from(abxMap.values());
+
+        const supportSet = new Map();
+        (oldDay.supportMeds || []).forEach((s) => {
+          const st = String(s || '').trim();
+          if (st) supportSet.set(st.toLowerCase(), st);
+        });
+        mergedInpatientMeds
+          .filter((m) => m.category === 'nebulizer' || m.category === 'support')
+          .forEach((m) => {
+            const st = String(m.name || '').trim();
+            if (st && !supportSet.has(st.toLowerCase())) supportSet.set(st.toLowerCase(), st);
+          });
+        const mergedSupportMeds = Array.from(supportSet.values());
+
+        // 5. Merge cancelNotes deduplicated
+        const cancelFpSet = new Set((oldDay.cancelNotes || []).map(normalizeLineFingerprint));
+        const mergedCancelNotes = [...(oldDay.cancelNotes || [])];
+        let addedCancels = 0;
+        (newDay.cancelNotes || []).forEach((cn) => {
+          const fp = normalizeLineFingerprint(cn);
+          if (fp && !cancelFpSet.has(fp)) {
+            cancelFpSet.add(fp);
+            mergedCancelNotes.push(cn);
+            addedCancels += 1;
+            freshLines.push(cn);
+          }
+        });
+
+        const dischargeChanged = Boolean(newDay.isDischargeDay && !oldDay.isDischargeDay);
+        const addedCount = freshLines.length + (addedOrChangedMeds > 0 && freshLines.length === 0 ? addedOrChangedMeds : 0) + (dischargeChanged ? 1 : 0);
+        const hasChanges = freshLines.length > 0 || addedOrChangedMeds > 0 || addedCancels > 0 || addedFeverCount > 0 || dischargeChanged;
+
+        return {
+          hasChanges,
+          addedCount,
+          freshLines,
+          day: {
+            ...oldDay,
+            rawLines: mergedRawLines,
+            clinicalSummary: finalClinicalSummary,
+            feverEpisodes: mergedFeverEpisodes,
+            paracetamolCount: mergedParaCount,
+            feverStatus: mergedFeverStatus,
+            maxTemp: mergedMaxTemp,
+            antibiotics: mergedAntibiotics,
+            supportMeds: mergedSupportMeds,
+            inpatientMeds: mergedInpatientMeds,
+            cancelNotes: mergedCancelNotes,
+            orderChanges: oldDay._manualOrderChanges ? (oldDay.orderChanges || []) : (newDay.orderChanges && newDay.orderChanges.length > 0 ? newDay.orderChanges : (oldDay.orderChanges || [])),
+            isDischargeDay: Boolean(oldDay.isDischargeDay || newDay.isDischargeDay)
+          }
+        };
+      }
+
+      function analyzeIncrementalIngest(patient, rawText, allowSameDayMerge = true) {
         // Auto-detect Full HIS Medical Record (*** THÔNG TIN BỆNH NHÂN ***, *** DIỄN BIẾN ***, *** KẾT QUẢ XÉT NGHIỆM ***, *** GHI NHẬN CHĂM SÓC ***)
         const fullBlocks = splitFullMedicalRecordBlocks(rawText);
         if (fullBlocks.isFullRecord) {
@@ -4334,6 +4831,7 @@
             extractAbnormalHistoryFromClinicalNotes(fullBlocks.clinicalOrders)
           );
 
+          const parsedVitals = parseNursingVitalsFromHIS(fullBlocks.nursingNotes || '');
           return {
             totalDetected: combinedNewDays.length + combinedMergedDays.length,
             isClinicalExport: true,
@@ -4346,6 +4844,7 @@
             extractedHistoryText: extraHist,
             suggestedFeverOnset: (clinRes && clinRes.suggestedFeverOnset) || (labRes && labRes.suggestedFeverOnset) || null,
             suggestedAllergy: extraHist ? { value: extraHist, source: 'Hồ sơ tổng hợp' } : ((clinRes && clinRes.suggestedAllergy) || null),
+            vitalsLog: parsedVitals,
             newDays: combinedNewDays,
             mergedDays: combinedMergedDays,
             skippedDates: Array.from(new Set([...(clinRes ? clinRes.skippedDates : []), ...(labRes ? labRes.skippedDates : [])]))
@@ -4361,27 +4860,19 @@
           for (const d of clin.days) {
             if (existingByKey.has(d.dateKey)) {
               const oldDay = existingByKey.get(d.dateKey);
-              // Merge clinical progress & orders while keeping existing labs/imaging intact
-              const mergedDay = {
-                ...oldDay,
-                rawLines: Array.from(new Set([...(oldDay.rawLines || []), ...(d.rawLines || [])])),
-                clinicalSummary: d.clinicalSummary.length > 0 ? d.clinicalSummary : (oldDay.clinicalSummary || []),
-                feverStatus: d.feverStatus || oldDay.feverStatus || '',
-                maxTemp: d.maxTemp || oldDay.maxTemp || null,
-                antibiotics: d.antibiotics.length > 0 ? d.antibiotics : (oldDay.antibiotics || []),
-                supportMeds: d.supportMeds.length > 0 ? d.supportMeds : (oldDay.supportMeds || []),
-                inpatientMeds: d.inpatientMeds.length > 0 ? d.inpatientMeds : (oldDay.inpatientMeds || []),
-                cancelNotes: d.cancelNotes.length > 0 ? d.cancelNotes : (oldDay.cancelNotes || []),
-                orderChanges: d.orderChanges && d.orderChanges.length > 0 ? d.orderChanges : (oldDay.orderChanges || []),
-                isDischargeDay: d.isDischargeDay || oldDay.isDischargeDay || false
-              };
-              mergedDays.push({
-                dateKey: d.dateKey,
-                dateLabel: d.dateLabel,
-                addedLinesCount: d.clinicalSummary.length + (d.orderChanges || []).length,
-                isClinicalMerge: true,
-                summarized: mergedDay
-              });
+              const smartRes = mergeHISClinicalDaySmart(oldDay, d);
+              if (smartRes.hasChanges) {
+                mergedDays.push({
+                  dateKey: d.dateKey,
+                  dateLabel: d.dateLabel,
+                  addedLinesCount: Math.max(smartRes.addedCount, 1),
+                  freshLines: smartRes.freshLines,
+                  isClinicalMerge: true,
+                  summarized: smartRes.day
+                });
+              } else {
+                skippedDates.push(d.dateLabel);
+              }
             } else {
               newDays.push(d);
             }
@@ -4445,7 +4936,7 @@
               } else {
                 skippedDates.push(block.dateLabel);
               }
-            } else if (allowSameDayMerge && block.dateKey === latestExistingKey) {
+            } else if (allowSameDayMerge !== false) {
               const oldFingerprints = new Set((oldDay.rawLines || []).map(normalizeLineFingerprint));
               const freshLines = block.lines.filter((l) => !oldFingerprints.has(normalizeLineFingerprint(l)));
               if (freshLines.length > 0) {
@@ -4853,6 +5344,141 @@
           });
         });
         return results;
+      }
+
+      function highlightAbnormalImagingHtml(rawText) {
+        const safe = escapeHtml(rawText || '');
+        const abnRe = /(tràn\s*dịch[^,.;()]{0,36}|dịch\s+(?:ổ\s*bụng|màng\s*phổi|màng\s*tim|tự\s*do)[^,.;()]{0,28}|dày\s*thành\s*túi\s*mật[^,.;()]{0,24}|gan\s*to[^,.;()]{0,18}|lách\s*to[^,.;()]{0,18}|hạch\s*mạc\s*treo[^,.;()]{0,24}|(?:đám\s*mờ|mờ\s*không\s*đồng\s*nhất|thâm\s*nhiễm|đông\s*đặc|xẹp\s*phổi|ứ\s*khí|viêm\s*phổi|viêm\s*phế\s*quản)[^,.;()]{0,30}|dương\s*tính|\(\+\)|(?:bạch\s*cầu|hồng\s*cầu|protein|nitrit|ketone|cetone)\s*(?:niệu)?\s*[:=]?\s*(?:\+{1,4}|dương\s*tính))/gi;
+        return safe.replace(abnRe, (match, _g1, offset, fullStr) => {
+          const before = fullStr.slice(Math.max(0, offset - 20), offset).toLowerCase();
+          if (/(?:không|chưa\s*thấy|không\s*có|âm\s*tính)\s*$/.test(before)) {
+            return match;
+          }
+          return `<span class="font-bold text-rose-700 bg-rose-100/80 px-1 rounded">${match}</span>`;
+        });
+      }
+
+      function renderImagingAndTestsSection(imagingList, patientId) {
+        if (!imagingList || imagingList.length === 0) return '';
+
+        // Sort newest date first for faster ward-round scanning
+        const sorted = imagingList
+          .map((im, idx) => ({ ...im, _origIdx: idx }))
+          .sort((a, b) => {
+            const cmp = String(b.dateKey || '').localeCompare(String(a.dateKey || ''));
+            return cmp !== 0 ? cmp : (b._origIdx - a._origIdx);
+          });
+
+        const isImagingModality = (t) => /(?:siêu\s*âm|sa|s\/â|x[\-\s]?quang|xq|ct\s*scan|clvt|mri|điện\s*tim|ecg)/i.test(t);
+        const isRapidOrMicro = (t) => !isImagingModality(t) && !/\[Thủ thuật đặc biệt\]/i.test(t) && /(?:test\s*nhanh|ns1|dengue\s*ig[mg]|ig[mg]\s*(?:dengue|mycoplasma|ebv)|cúm\s*[ab]|influenza|rsv|adeno|rota|ev71|mycoplasma|sars|covid|cấy\s*(?:máu|đàm|nước\s*tiểu|phân)|pcr|soi\s*tươi|nhuộm\s*gram|kháng\s*nguyên|huyết\s*thanh|aslo|widal|scrub|rickettsia|sốt\s*mò)/i.test(t);
+
+        const rapidTests = [];
+        const detailCards = [];
+
+        sorted.forEach((im) => {
+          const cleanText = String(im.text || '').replace(/\[Thủ thuật đặc biệt\]\s*/i, '').trim();
+          if (isRapidOrMicro(cleanText)) {
+            const isNeg = /(?:âm\s*tính|\(\-\)|neg(?:ative)?|không\s*mọc|không\s*phát\s*hiện)/i.test(cleanText);
+            const isPos = !isNeg && /(?:dương\s*tính|\(\+\)|pos(?:itive)?|phát\s*hiện|có\s*mọc)/i.test(cleanText);
+            rapidTests.push({
+              dateShort: (im.dateLabel || '').slice(0, 5),
+              text: cleanText.replace(/^\d{2}:\d{2}\s*·\s*/, '').replace(/^XN khác:\s*/i, '').trim(),
+              isPos,
+              isNeg
+            });
+          } else {
+            detailCards.push(im);
+          }
+        });
+
+        // Sort positive rapid tests first so pathogens jump out immediately
+        rapidTests.sort((a, b) => (b.isPos ? 1 : 0) - (a.isPos ? 1 : 0));
+
+        const rapidStripHtml = rapidTests.length > 0 ? `
+          <div class="flex flex-wrap items-center gap-1.5 pb-1">
+            ${rapidTests.map((rt) => {
+              const cls = rt.isPos
+                ? 'bg-rose-50 border-rose-300 text-rose-800 font-bold'
+                : rt.isNeg
+                  ? 'bg-slate-50 border-slate-200 text-slate-600 font-medium'
+                  : 'bg-teal-50 border-teal-200 text-teal-800 font-semibold';
+              const icon = rt.isPos ? '🔴' : (rt.isNeg ? '⚪' : '🧪');
+              return `
+                <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] leading-tight ${cls}">
+                  <span>${icon}</span>
+                  <span>${escapeHtml(rt.text)}</span>
+                  <span class="text-[10px] opacity-70">(${escapeHtml(rt.dateShort)})</span>
+                </span>
+              `;
+            }).join('')}
+          </div>
+        ` : '';
+
+        const expandedMap = state.expandedImagingMap || {};
+        const cardsHtml = detailCards.map((im, idx) => {
+          const raw = String(im.text || '');
+          const isProc = /\[Thủ thuật đặc biệt\]/i.test(raw) || /(?:chọc\s*dò|nội\s*soi|đặt\s*ống|truyền\s*máu|thở\s*máy|cpap)/i.test(raw);
+          const cleanText = raw.replace(/\[Thủ thuật đặc biệt\]\s*/i, '').trim();
+          const isUS = !isProc && /(?:siêu\s*âm|sa|s\/â)/i.test(cleanText);
+          const isRad = !isProc && !isUS && /(?:x[\-\s]?quang|xq|ct\s*scan|clvt|mri|điện\s*tim|ecg)/i.test(cleanText);
+
+          let cardCls = 'bg-slate-50/90 border-slate-200 text-slate-700';
+          let badgeCls = 'bg-slate-200/80 text-slate-700';
+          let badgeLabel = '🔬 XN';
+          let dateCls = 'text-slate-600';
+
+          if (isProc) {
+            cardCls = 'bg-violet-50/80 border-violet-200 text-violet-950';
+            badgeCls = 'bg-violet-200/80 text-violet-900';
+            badgeLabel = '🩺 Thủ thuật';
+            dateCls = 'text-violet-700';
+          } else if (isUS) {
+            cardCls = 'bg-sky-50/70 border-sky-200 text-slate-800';
+            badgeCls = 'bg-sky-100 text-sky-800';
+            badgeLabel = '🖼️ Siêu âm';
+            dateCls = 'text-sky-700';
+          } else if (isRad) {
+            cardCls = 'bg-indigo-50/60 border-indigo-200 text-slate-800';
+            badgeCls = 'bg-indigo-100 text-indigo-800';
+            badgeLabel = '🩻 CĐHA';
+            dateCls = 'text-indigo-700';
+          }
+
+          const imgKey = `${patientId || 'p'}_${im.dateKey || ''}_${idx}`;
+          const isLong = cleanText.length > 165;
+          const isExpanded = Boolean(expandedMap[imgKey]);
+          const shownRaw = (isLong && !isExpanded) ? `${cleanText.slice(0, 160).trim()}…` : cleanText;
+          const bodyHtml = highlightAbnormalImagingHtml(shownRaw);
+
+          return `
+            <div class="text-xs border px-2.5 py-2 rounded-xl space-y-1 ${cardCls}">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-bold ${badgeCls}">${badgeLabel}</span>
+                  <span class="font-bold text-[11px] ${dateCls}">${escapeHtml((im.dateLabel || '').slice(0, 5))}</span>
+                </div>
+                ${isLong ? `
+                  <button type="button" data-toggle-img-key="${escapeHtml(imgKey)}"
+                    class="text-[10px] font-bold text-teal-700 hover:underline shrink-0">
+                    ${isExpanded ? 'Thu gọn ▲' : 'Xem thêm ▾'}
+                  </button>
+                ` : ''}
+              </div>
+              <div class="leading-relaxed break-words">${bodyHtml}</div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="mt-3 pt-3 border-t border-slate-100 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">CĐHA, Test nhanh &amp; Thủ thuật đặc biệt (diễn tiến)</div>
+              ${imagingList.length > 1 ? `<span class="text-[10px] text-teal-700 font-semibold">${imagingList.length} mốc</span>` : ''}
+            </div>
+            ${rapidStripHtml}
+            ${cardsHtml ? `<div class="space-y-1.5">${cardsHtml}</div>` : ''}
+          </div>
+        `;
       }
 
       function getEffectiveBaselineHct(patient) {
@@ -6167,6 +6793,279 @@
         });
       }
 
+
+      function renderTempAbxChart(patient) {
+        if (activeTempChart) {
+          activeTempChart.destroy();
+          activeTempChart = null;
+        }
+        const isOpen = Boolean(patient && state.tempChartOpenMap && state.tempChartOpenMap[patient.id]);
+        if (!isOpen) return;
+        const canvas = document.getElementById('temp-abx-chart');
+        if (!canvas || typeof Chart === 'undefined') return;
+
+        const temps = (patient.vitalsLog || [])
+          .filter((v) => v && typeof v.temp === 'number' && !Number.isNaN(v.temp) && !Number.isNaN(vitalEntryToMs(v.dateKey, v.time)))
+          .slice()
+          .sort((a, b) => vitalEntryToMs(a.dateKey, a.time) - vitalEntryToMs(b.dateKey, b.time));
+        if (temps.length === 0) return;
+
+        const firstTempMs = vitalEntryToMs(temps[0].dateKey, temps[0].time);
+        const lastTempMs = vitalEntryToMs(temps[temps.length - 1].dateKey, temps[temps.length - 1].time);
+        const allAbxMarkers = extractAntibioticChartMarkers(patient);
+        const visibleAbxMarkers = allAbxMarkers.filter((m) => m.ms >= firstTempMs - 24 * 3600000 && m.ms <= lastTempMs + 12 * 3600000);
+
+        const allMs = [
+          ...temps.map((t) => vitalEntryToMs(t.dateKey, t.time)),
+          ...visibleAbxMarkers.map((m) => m.ms)
+        ];
+        const minMs = Math.min(...allMs);
+        const maxMs = Math.max(...allMs);
+        const spanHours = Math.max(2, (maxMs - minMs) / 3600000);
+        const padHours = Math.max(0.5, spanHours * 0.06);
+
+        const points = temps.map((t) => ({
+          x: (vitalEntryToMs(t.dateKey, t.time) - minMs) / 3600000,
+          y: t.temp,
+          dateLabel: t.dateLabel,
+          time: t.time
+        }));
+
+        const markerPoints = visibleAbxMarkers.map((m) => ({
+          ...m,
+          x: (m.ms - minMs) / 3600000
+        }));
+
+        const tempVals = temps.map((t) => t.temp);
+        const yMin = Math.min(36.4, Math.floor((Math.min(...tempVals) - 0.3) * 2) / 2);
+        const yMax = Math.max(39.2, Math.ceil((Math.max(...tempVals) + 0.5) * 2) / 2);
+
+        const thresholdAndAbxPlugin = {
+          id: 'tempThresholdAndAbxMarkers',
+          afterDatasetsDraw(chart) {
+            const { ctx, chartArea, scales } = chart;
+            if (!chartArea || !scales.x || !scales.y) return;
+            const { left, right, top, bottom } = chartArea;
+
+            ctx.save();
+            const drawHLine = (val, color, label) => {
+              const y = scales.y.getPixelForValue(val);
+              if (y < top - 2 || y > bottom + 2) return;
+              ctx.save();
+              ctx.beginPath();
+              ctx.setLineDash([5, 4]);
+              ctx.strokeStyle = color;
+              ctx.lineWidth = 1.25;
+              ctx.moveTo(left, y);
+              ctx.lineTo(right, y);
+              ctx.stroke();
+              ctx.setLineDash([]);
+              ctx.font = '600 10px Inter, system-ui, sans-serif';
+              ctx.fillStyle = color;
+              ctx.textAlign = 'right';
+              ctx.textBaseline = 'bottom';
+              ctx.fillText(label, right - 4, y - 3);
+              ctx.restore();
+            };
+            drawHLine(37.5, '#d97706', '37.5°C Ngưỡng sốt');
+            drawHLine(38.5, '#dc2626', '38.5°C Sốt cao');
+
+            const placedLabels = [];
+            markerPoints.forEach((mk) => {
+              const x = scales.x.getPixelForValue(mk.x);
+              if (x < left - 4 || x > right + 4) return;
+              ctx.save();
+              ctx.beginPath();
+              ctx.setLineDash([4, 3]);
+              ctx.strokeStyle = '#6366f1';
+              ctx.lineWidth = 1.5;
+              ctx.moveTo(x, top + 2);
+              ctx.lineTo(x, bottom);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              const tagText = `💊 ${mk.name} ${mk.time}`;
+              ctx.font = '700 10px Inter, system-ui, sans-serif';
+              const textW = ctx.measureText(tagText).width;
+              const pillW = textW + 10;
+              const pillH = 18;
+              let pillX = x - pillW / 2;
+              if (pillX < left + 2) pillX = left + 2;
+              if (pillX + pillW > right - 2) pillX = right - pillW - 2;
+
+              let row = 0;
+              while (placedLabels.some((p) => p.row === row && !(pillX + pillW + 4 < p.x1 || pillX - 4 > p.x2))) {
+                row += 1;
+              }
+              const pillY = top + 4 + row * (pillH + 4);
+              placedLabels.push({ x1: pillX, x2: pillX + pillW, row });
+
+              ctx.fillStyle = '#eef2ff';
+              ctx.strokeStyle = '#818cf8';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              if (ctx.roundRect) {
+                ctx.roundRect(pillX, pillY, pillW, pillH, 5);
+              } else {
+                ctx.rect(pillX, pillY, pillW, pillH);
+              }
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.fillStyle = '#3730a3';
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(tagText, pillX + 5, pillY + pillH / 2 + 0.5);
+              ctx.restore();
+            });
+
+            // 3. Subtle +48h and +72h evaluation markers from each antibiotic start (drawn only when inside chart window)
+            const placedMilestones = [];
+            const hasMultiAbx = markerPoints.length > 1;
+            const milestones = [];
+            markerPoints.forEach((mk) => {
+              [48, 72].forEach((hrs) => {
+                const mx = mk.x + hrs;
+                const px = scales.x.getPixelForValue(mx);
+                if (px >= left + 4 && px <= right - 4) {
+                  const shortName = hasMultiAbx ? ` ${String(mk.name || '').slice(0, 7)}` : '';
+                  milestones.push({
+                    px,
+                    hrs,
+                    label: `+${hrs}h${shortName}`,
+                    stroke: hrs === 48 ? 'rgba(217, 119, 6, 0.55)' : 'rgba(225, 29, 72, 0.55)',
+                    bg: hrs === 48 ? '#fffbeb' : '#fff1f2',
+                    border: hrs === 48 ? '#fcd34d' : '#fda4af',
+                    text: hrs === 48 ? '#92400e' : '#9f1239'
+                  });
+                }
+              });
+            });
+            milestones.sort((a, b) => a.px - b.px);
+            milestones.forEach((ms) => {
+              ctx.save();
+              ctx.beginPath();
+              ctx.setLineDash([2, 3]);
+              ctx.strokeStyle = ms.stroke;
+              ctx.lineWidth = 1.1;
+              ctx.moveTo(ms.px, top + 24);
+              ctx.lineTo(ms.px, bottom);
+              ctx.stroke();
+              ctx.setLineDash([]);
+
+              ctx.font = '700 9.5px Inter, system-ui, sans-serif';
+              const tw = ctx.measureText(ms.label).width;
+              const pw = tw + 8;
+              const ph = 15;
+              let px0 = ms.px - pw / 2;
+              if (px0 < left + 2) px0 = left + 2;
+              if (px0 + pw > right - 2) px0 = right - pw - 2;
+
+              let row = 0;
+              while (placedMilestones.some((p) => p.row === row && !(px0 + pw + 3 < p.x1 || px0 - 3 > p.x2))) {
+                row += 1;
+              }
+              const py0 = bottom - ph - 4 - row * (ph + 3);
+              placedMilestones.push({ x1: px0, x2: px0 + pw, row });
+
+              ctx.fillStyle = ms.bg;
+              ctx.strokeStyle = ms.border;
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              if (ctx.roundRect) {
+                ctx.roundRect(px0, py0, pw, ph, 4);
+              } else {
+                ctx.rect(px0, py0, pw, ph);
+              }
+              ctx.fill();
+              ctx.stroke();
+
+              ctx.fillStyle = ms.text;
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(ms.label, px0 + 4, py0 + ph / 2 + 0.5);
+              ctx.restore();
+            });
+            ctx.restore();
+          }
+        };
+
+        const formatTickMs = (hrOffset) => {
+          const d = new Date(minMs + hrOffset * 3600000);
+          const dd = String(d.getDate()).padStart(2, '0');
+          const mo = String(d.getMonth() + 1).padStart(2, '0');
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mm = String(d.getMinutes()).padStart(2, '0');
+          return `${dd}/${mo} ${hh}:${mm}`;
+        };
+
+        activeTempChart = new Chart(canvas.getContext('2d'), {
+          type: 'line',
+          data: {
+            datasets: [
+              {
+                label: 'Nhiệt độ (°C)',
+                data: points,
+                borderColor: '#0f766e',
+                backgroundColor: 'rgba(15, 118, 110, 0.08)',
+                borderWidth: 2.5,
+                tension: 0.25,
+                fill: true,
+                pointRadius: 4.5,
+                pointHoverRadius: 6.5,
+                pointBackgroundColor: points.map((p) => (p.y >= 38.5 ? '#dc2626' : p.y >= 37.5 ? '#ea580c' : '#0d9488')),
+                pointBorderColor: '#ffffff',
+                pointBorderWidth: 1.5
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: { mode: 'nearest', intersect: false },
+            layout: { padding: { top: 8, right: 6, left: 2, bottom: 2 } },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                callbacks: {
+                  title: (items) => {
+                    const raw = items[0] && items[0].raw;
+                    return raw ? `${raw.dateLabel} lúc ${raw.time}` : '';
+                  },
+                  label: (ctx) => `Nhiệt độ: ${Number(ctx.parsed.y).toFixed(1)}°C`
+                }
+              }
+            },
+            scales: {
+              x: {
+                type: 'linear',
+                min: -padHours,
+                max: spanHours + padHours,
+                grid: { color: 'rgba(148, 163, 184, 0.14)' },
+                ticks: {
+                  maxTicksLimit: 6,
+                  font: { size: 10 },
+                  color: '#64748b',
+                  callback: (val) => formatTickMs(Number(val))
+                }
+              },
+              y: {
+                min: yMin,
+                max: yMax,
+                grid: { color: 'rgba(148, 163, 184, 0.14)' },
+                ticks: {
+                  stepSize: 0.5,
+                  font: { size: 10 },
+                  color: '#64748b',
+                  callback: (val) => `${Number(val).toFixed(1)}°`
+                }
+              }
+            }
+          },
+          plugins: [thresholdAndAbxPlugin]
+        });
+      }
+
       function renderPatientDetail() {
         const pane = document.getElementById('patient-detail-pane');
         const sidebar = document.getElementById('patient-sidebar');
@@ -6392,26 +7291,7 @@
             }).join('')
           : `<div class="text-center py-6 text-slate-400 text-xs">Chưa có diễn tiến theo ngày. Bấm <strong>Nạp bệnh án</strong> hoặc <strong>Nhập nhanh theo ngày</strong> để bắt đầu.</div>`;
 
-        const imagingHtml = imagingList.length > 0
-          ? `<div class="mt-3 pt-3 border-t border-slate-100 space-y-1.5">
-               <div class="flex items-center justify-between">
-                 <div class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">CĐHA, Test nhanh & Thủ thuật đặc biệt (diễn tiến)</div>
-                 ${imagingList.length > 1 ? `<span class="text-[10px] text-teal-700 font-medium">${imagingList.length} mốc</span>` : ''}
-               </div>
-               <div class="space-y-1.5">
-                 ${imagingList.map((im) => {
-                   const isProc = /\[Thủ thuật đặc biệt\]/i.test(im.text);
-                   const cleanText = im.text.replace(/\[Thủ thuật đặc biệt\]\s*/i, '');
-                   return `
-                     <div class="text-xs ${isProc ? 'bg-violet-50 border border-violet-200 text-violet-900' : 'bg-slate-50 text-slate-700'} px-2.5 py-1.5 rounded-lg flex items-start gap-2">
-                       <span class="font-bold ${isProc ? 'text-violet-700' : 'text-teal-700'} shrink-0">${escapeHtml(im.dateLabel.slice(0, 5))}:</span>
-                       <span class="flex-1">${isProc ? '<span class="inline-block px-1.5 py-0.5 mr-1 rounded bg-violet-200/70 text-violet-900 text-[10px] font-bold">Thủ thuật</span>' : ''}${escapeHtml(cleanText)}</span>
-                     </div>
-                   `;
-                 }).join('')}
-               </div>
-             </div>`
-          : '';
+        const imagingHtml = renderImagingAndTestsSection(imagingList, patient.id);
 
         const todosHtml = (patient.todos || []).length > 0
           ? patient.todos.map((td) => `
@@ -6531,6 +7411,46 @@
               return `<div class="space-y-2">${items.join('')}</div>`;
             })()}
 
+
+            <!-- Nursing Vitals 1-Line Fever-Free Status Bar + Collapsible Temp/Abx Chart -->
+            ${(() => {
+              const fStat = computeFeverFreeStatus(patient.vitalsLog);
+              if (!fStat) return '';
+              const isChartOpen = Boolean(state.tempChartOpenMap && state.tempChartOpenMap[patient.id]);
+              const abxMarkers = isChartOpen ? extractAntibioticChartMarkers(patient) : [];
+              return `
+                <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                  <div class="px-3.5 py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-bold truncate ${fStat.badgeClass}">${escapeHtml(fStat.label)}</span>
+                    </div>
+                    <button id="btn-toggle-temp-chart" type="button"
+                      class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${isChartOpen ? 'bg-teal-50 text-teal-800 border-teal-200' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                      <span>📈 Biểu đồ ${isChartOpen ? '▲' : '▾'}</span>
+                    </button>
+                  </div>
+                  ${isChartOpen ? `
+                    <div class="px-3.5 pb-3.5 pt-2 border-t border-slate-100 space-y-2">
+                      <div class="relative h-60 w-full">
+                        <canvas id="temp-abx-chart"></canvas>
+                      </div>
+                      ${abxMarkers.length > 0 ? `
+                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-indigo-800">
+                          <span class="font-semibold text-slate-500">Mốc KS:</span>
+                          ${abxMarkers.map((mk) => {
+                            const latestMs = fStat && fStat.latest ? vitalEntryToMs(fStat.latest.dateKey, fStat.latest.time) : NaN;
+                            const elapsedH = !Number.isNaN(latestMs) && latestMs >= mk.ms ? Math.round((latestMs - mk.ms) / 3600000) : null;
+                            const elapsedTag = elapsedH !== null ? ` · +${elapsedH}h` : '';
+                            return `<span class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 font-semibold">💊 ${escapeHtml(mk.name)} (${escapeHtml(mk.dateLabel.slice(0, 5))} ${escapeHtml(mk.time)}${elapsedTag})</span>`;
+                          }).join('')}
+                        </div>
+                      ` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+              `;
+            })()}
+
             <!-- Dengue Mode Dedicated Panels -->
             ${renderDengueModuleHtml(patient)}
 
@@ -6612,6 +7532,7 @@
         }
 
         renderDengueLabChart(patient);
+        renderTempAbxChart(patient);
       }
 
       // --- QĐ 3848/QĐ-BYT Appendices Modal Renderer ---
@@ -8156,7 +9077,6 @@
         }
 
         document.getElementById('ingest-textarea').value = '';
-        document.getElementById('chk-merge-same-day').checked = false;
         document.getElementById('ingest-preview-box').classList.add('hidden');
         const quickBarReset = document.getElementById('ingest-quick-counts-bar');
         if (quickBarReset) { quickBarReset.classList.add('hidden'); quickBarReset.innerHTML = ''; }
@@ -8179,7 +9099,7 @@
       function updateIngestPreview() {
         const patient = state.patients.find((p) => p.id === state.selectedId);
         const text = document.getElementById('ingest-textarea').value.trim();
-        const allowMerge = document.getElementById('chk-merge-same-day').checked;
+        const allowMerge = true;
         const box = document.getElementById('ingest-preview-box');
         const banner = document.getElementById('ingest-preview-banner');
         const details = document.getElementById('ingest-preview-details');
@@ -8199,7 +9119,8 @@
         pendingIngestResult = result;
         box.classList.remove('hidden');
 
-        const hasChanges = result.newDays.length > 0 || result.mergedDays.length > 0;
+        const newVitalsAddedCount = countNewVitalsEntries(patient && patient.vitalsLog, result && result.vitalsLog);
+        const hasChanges = result.newDays.length > 0 || result.mergedDays.length > 0 || newVitalsAddedCount > 0;
         // Lock Save button whenever Wrong-Patient Guard detects mismatch until explicitly confirmed
         applyBtn.disabled = !hasChanges || wrongGuard.hasMismatch;
 
@@ -8223,7 +9144,7 @@
         if (!hasChanges) {
           banner.className = 'px-3.5 py-2.5 text-xs font-semibold flex flex-wrap items-center justify-between gap-2 bg-amber-50 text-amber-900 border-b border-amber-200';
           banner.innerHTML = `<span>⚠️ Tất cả ${result.skippedDates.length} ngày trong đoạn văn bản đều đã được tóm tắt trước đó — không có dữ liệu lặp nào được nạp thêm.</span>`;
-          details.innerHTML = `${wrongPatientBannerHtml}<p class="text-slate-600">Các ngày đã bỏ qua: <strong>${escapeHtml(result.skippedDates.join(', '))}</strong>. Nếu muốn bổ sung thêm diễn tiến chiều cho ngày gần nhất, hãy tích vào ô <em>"Cho phép gộp thêm dòng mới trong cùng ngày gần nhất"</em>.</p>`;
+          details.innerHTML = `${wrongPatientBannerHtml}<p class="text-slate-600">Các ngày đã kiểm tra trùng khớp hoàn toàn: <strong>${escapeHtml(result.skippedDates.join(', '))}</strong> — không có diễn biến, xét nghiệm hay y lệnh mới nào cần bổ sung.</p>`;
           renderIngestQuickCountsBar(patient, result);
           return;
         }
@@ -8668,6 +9589,7 @@
             pocus: {},
             dischargeChecks: [],
             diagnosisHistory: (pendingAdmissionFullIngest && pendingAdmissionFullIngest.diagnosisHistory) ? pendingAdmissionFullIngest.diagnosisHistory : [],
+            vitalsLog: (pendingAdmissionFullIngest && pendingAdmissionFullIngest.vitalsLog) ? pendingAdmissionFullIngest.vitalsLog : [],
             lastIngestAt: (pendingAdmissionFullIngest && pendingAdmissionFullIngest.newDays && pendingAdmissionFullIngest.newDays.length > 0) ? nowTs : null,
             lastIngestBy: (pendingAdmissionFullIngest && pendingAdmissionFullIngest.newDays && pendingAdmissionFullIngest.newDays.length > 0) ? (syncConfig.doctorName || '').trim() : '',
             days: (() => {
@@ -8875,6 +9797,13 @@
           return;
         }
 
+        if (e.target.closest('#btn-toggle-temp-chart')) {
+          state.tempChartOpenMap = state.tempChartOpenMap || {};
+          state.tempChartOpenMap[patient.id] = !state.tempChartOpenMap[patient.id];
+          renderPatientDetail();
+          if (typeof lucide !== 'undefined') lucide.createIcons();
+          return;
+        }
         if (e.target.closest('#btn-toggle-diag-history')) {
           state.diagHistoryOpenMap = state.diagHistoryOpenMap || {};
           state.diagHistoryOpenMap[patient.id] = !state.diagHistoryOpenMap[patient.id];
@@ -8886,6 +9815,16 @@
         if (e.target.closest('#btn-toggle-rbc-hints')) {
           state.rbcHintExpandedMap = state.rbcHintExpandedMap || {};
           state.rbcHintExpandedMap[patient.id] = !state.rbcHintExpandedMap[patient.id];
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+
+        const imgExpandBtn = e.target.closest('[data-toggle-img-key]');
+        if (imgExpandBtn) {
+          const k = imgExpandBtn.getAttribute('data-toggle-img-key');
+          state.expandedImagingMap = state.expandedImagingMap || {};
+          state.expandedImagingMap[k] = !state.expandedImagingMap[k];
           renderPatientDetail();
           if (window.lucide) window.lucide.createIcons();
           return;
@@ -9265,27 +10204,8 @@
         closeIngestModal();
       });
       document.getElementById('ingest-textarea').addEventListener('input', updateIngestPreview);
-      document.getElementById('chk-merge-same-day').addEventListener('change', updateIngestPreview);
 
-      document.getElementById('btn-fill-demo-text').addEventListener('click', () => {
-        const patient = state.patients.find((p) => p.id === state.selectedId);
-        if (patient && patient.isDengue) {
-          document.getElementById('ingest-textarea').value = `26/12/2026 08:00: Sốt cao 39.5°C, mệt, ăn kém. CLS: NS1 (+), WBC 3.6, Hct 37.2%, PLT 165.
-27/12/2026 08:30: Giảm sốt 37.6°C, đau bụng nhẹ, nôn 2 lần. CLS: WBC 2.9, Hct 41.0%, PLT 112, AST 86, ALT 64.
-28/12/2026 08:00: Hết sốt, còn mệt nhẹ, tiểu khá. CLS: Hct 44.8%, PLT 78, Albumin 33.5.
-29/12/2026 08:00: Tỉnh táo, thèm ăn, hết đau bụng, không xuất huyết, tiểu tốt. CLS: WBC 4.8, Hct 40.2%, PLT 105, AST 62, ALT 54. Điều trị: Giảm tốc độ Ringer Lactate, uống Oresol.`;
-        } else {
-          document.getElementById('ingest-textarea').value = `26/12/2026 08:00: Sốt 39.2°C, ho đàm nhiều, thở nhanh 44 l/p, SpO2 95%, phổi ran ẩm rải rác 2 bên.
-CLS: WBC 16.8, NEU 74%, CRP 48, X-quang phổi: mờ không đồng nhất đáy phổi phải.
-Điều trị: Ceftriaxone 0.8g TMC x 1 lần/ngày, Paracetamol 150mg uống khi sốt.
-27/12/2026 08:30: Giảm sốt (37.8°C), còn ho đàm, ăn bú khá hơn, thở 36 l/p, SpO2 97%, phổi còn ít ran ẩm.
-Điều trị: Tiếp tục Ceftriaxone 0.8g TMC, Acetylcysteine 100mg x 2 gói/ngày.
-28/12/2026 08:15: Hết sốt hơn 24h, bé tỉnh chơi, bú tốt, thở êm 30 l/p, SpO2 99%, phổi giảm ran rõ.
-CLS: WBC 10.4, NEU 58%, CRP 14.
-Điều trị: Tiếp tục Ceftriaxone 0.8g TMC, Acetylcysteine.`;
-        }
-        updateIngestPreview();
-      });
+
 
       document.getElementById('btn-apply-ingest').addEventListener('click', () => {
         const patient = state.patients.find((p) => p.id === state.selectedId);
@@ -9342,9 +10262,25 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
         patient.days.forEach((d) => { if (d && d.unknownLabs) delete d.unknownLabs; });
 
         patient.days.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+        // Recompute cross-day order changes across full sorted timeline so continuing drugs aren't falsely tagged "+ Khởi đầu"
+        computeOrderChangesAcrossDays(patient.days);
 
         if (pendingIngestResult.diagnosisHistory && pendingIngestResult.diagnosisHistory.length > 0) {
-          patient.diagnosisHistory = pendingIngestResult.diagnosisHistory.map((dh) => ({ ...dh, full: stripICDCodes(dh.full) }));
+          const diagMap = new Map();
+          (patient.diagnosisHistory || []).forEach((dh) => {
+            if (!dh || !dh.full) return;
+            const cleanFull = stripICDCodes(dh.full);
+            const k = `${dh.dateKey || dh.dateLabel || ''}|${cleanFull.toLowerCase()}`;
+            diagMap.set(k, { ...dh, full: cleanFull });
+          });
+          pendingIngestResult.diagnosisHistory.forEach((dh) => {
+            if (!dh || !dh.full) return;
+            const cleanFull = stripICDCodes(dh.full);
+            const k = `${dh.dateKey || dh.dateLabel || ''}|${cleanFull.toLowerCase()}`;
+            diagMap.set(k, { ...dh, full: cleanFull });
+          });
+          patient.diagnosisHistory = Array.from(diagMap.values())
+            .sort((a, b) => String(a.dateKey || a.dateLabel || '').localeCompare(String(b.dateKey || b.dateLabel || '')));
           const latestDiag = patient.diagnosisHistory[patient.diagnosisHistory.length - 1];
           if (latestDiag && latestDiag.full) patient.diagnosis = stripICDCodes(latestDiag.full);
         }
@@ -9353,6 +10289,9 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
         }
         if (pendingIngestResult.dischargeRx) {
           patient.dischargeRx = pendingIngestResult.dischargeRx;
+        }
+        if (pendingIngestResult.vitalsLog && pendingIngestResult.vitalsLog.length > 0) {
+          patient.vitalsLog = mergeVitalsLogs(patient.vitalsLog, pendingIngestResult.vitalsLog);
         }
 
         // Only fill feverOnset / allergy if Doctor confirmed via checkbox
@@ -9368,7 +10307,16 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
         }
         const chkAllergy = document.getElementById('chk-confirm-allergy');
         if (chkAllergy && chkAllergy.checked && pendingIngestResult.suggestedAllergy) {
-          patient.allergy = pendingIngestResult.suggestedAllergy.value;
+          const sugVal = String(pendingIngestResult.suggestedAllergy.value || '').trim();
+          const isBenignNoAllergy = /^không(?:\s+(?:dị\s*ứng|có|rõ))?$/i.test(sugVal);
+          const hasExistingAbnormal = Boolean(patient.allergy && !/^không(?:\s+(?:dị\s*ứng|có|rõ))?$/i.test(String(patient.allergy).trim()));
+          if (isBenignNoAllergy && hasExistingAbnormal) {
+            // Never overwrite existing abnormal history with "Không dị ứng"
+          } else if (hasExistingAbnormal) {
+            patient.allergy = mergeUniqueHistoryStrings(patient.allergy, sugVal);
+          } else {
+            patient.allergy = sugVal;
+          }
         }
 
         const skippedCount = pendingIngestResult.skippedDates.length;
@@ -9382,30 +10330,7 @@ CLS: WBC 10.4, NEU 58%, CRP 14.
         showToast(`Đã cập nhật ${addedCount} ngày mới (lọc bỏ ${skippedCount} ngày cũ)!`);
       });
 
-      document.getElementById('btn-copy-clean-prompt').addEventListener('click', () => {
-        const patient = state.patients.find((p) => p.id === state.selectedId);
-        const rawText = document.getElementById('ingest-textarea').value.trim();
-        if (!patient || !rawText) {
-          showToast('Vui lòng dán văn bản bệnh án trước khi copy', 'error');
-          return;
-        }
-        const res = analyzeIncrementalIngest(patient, rawText, document.getElementById('chk-merge-same-day').checked);
-        const onlyNewLines = [
-          ...res.newDays.map((d) => `${d.dateLabel}:\n${d.rawLines.join('\n')}`),
-          ...res.mergedDays.map((m) => `${m.dateLabel} (bổ sung):\n${m.freshLines.join('\n')}`)
-        ].join('\n\n');
 
-        if (!onlyNewLines) {
-          showToast('Không có ngày mới nào để copy (đã tóm tắt hết)', 'info');
-          return;
-        }
-
-        const anonymized = anonymizeTextForAI(onlyNewLines, patient.name);
-        const prompt = `Tóm tắt nhanh đi buồng Nhi khoa (Phòng ${patient.room}, ${patient.age || '?'}, ${patient.weight ? patient.weight + 'kg' : '?'}, CĐ: ${patient.diagnosis || '?'}) chỉ cho dữ liệu ngày mới sau đây thành 4 mục ngắn (Diễn tiến, CLS nổi bật, Thuốc/Dịch truyền, Lưu ý theo dõi):\n\n${anonymized}`;
-        copyTextToClipboard(prompt).then(() => {
-          showToast('Đã copy phần ngày mới (đã ẩn danh) kèm Prompt!');
-        });
-      });
 
       // Backup Modal Events
       const backupModal = document.getElementById('modal-backup');
