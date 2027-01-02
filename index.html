@@ -1145,42 +1145,126 @@
   </div>
 
   <!-- Modal: Export Patient Summary (PDF / PNG Image) -->
-  <div id="modal-export-patient" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-fade-in">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
+  <div id="modal-export-patient" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-2.5 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl max-h-[94vh] flex flex-col overflow-hidden animate-fade-in">
+      <div class="px-4 sm:px-5 py-3 border-b border-slate-100 flex items-center justify-between bg-white shrink-0">
         <div>
           <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
             <i data-lucide="file-output" class="w-5 h-5 text-teal-600"></i>
-            <span>Xuất hồ sơ tóm tắt (PDF / Ảnh PNG)</span>
+            <span>Xuất hồ sơ bệnh nhân (Copy ảnh / PNG / PDF)</span>
           </h2>
-          <p class="text-xs text-slate-500 mt-0.5">Gồm hành chính, chẩn đoán, đánh giá dinh dưỡng/BMI, bảng CLS, biểu đồ nhiệt độ &amp; diễn biến</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Chọn nhanh mẫu hoặc tích từng mục muốn xuất — bản xem trước cập nhật tức thì</p>
         </div>
         <button id="btn-close-export-modal" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
 
-      <div class="px-5 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
-        <label class="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
-          <input id="chk-export-mask-id" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
-          <span>👁️ Ẩn tên đầy đủ &amp; SBA (khi xuất ảnh gửi hội chẩn)</span>
-        </label>
-        <div class="flex items-center gap-2">
-          <button id="btn-do-export-png" type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs transition">
-            <i data-lucide="image" class="w-3.5 h-3.5"></i>
-            <span>Tải ảnh PNG</span>
-          </button>
-          <button id="btn-do-export-pdf" type="button"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-xs transition">
-            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
-            <span>Xuất / In PDF</span>
-          </button>
+      <div class="px-4 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-200 space-y-2.5 shrink-0">
+        <!-- Row 1: Presets & Privacy -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-500 mr-0.5">Chọn nhanh:</span>
+            <button type="button" data-export-preset="zalo"
+              class="export-preset-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
+              ⚡ Hội chẩn (Zalo)
+            </button>
+            <button type="button" data-export-preset="handover"
+              class="export-preset-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 transition">
+              🌙 Bàn giao trực
+            </button>
+            <button type="button" data-export-preset="full"
+              class="export-preset-btn px-2.5 py-1 rounded-lg text-[11px] font-bold border border-teal-200 bg-teal-50 text-teal-700 hover:bg-teal-100 transition">
+              📋 Đầy đủ (PDF)
+            </button>
+          </div>
+          <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+            <input id="chk-export-mask-id" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+            <span>👁️ Ẩn tên, SBA &amp; Ngày sinh</span>
+          </label>
+        </div>
+
+        <!-- Row 2: Section Checklist -->
+        <div id="export-section-controls" class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-200/70 text-[11px]">
+          <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
+            <input id="chk-exp-anthro" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+            <span>Nhân trắc WHO</span>
+          </label>
+          <label id="wrap-chk-exp-dengue" class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-rose-50/70 border border-rose-200 cursor-pointer select-none font-semibold text-rose-800">
+            <input id="chk-exp-dengue" type="checkbox" class="rounded border-rose-300 text-rose-600 focus:ring-rose-500">
+            <span>SXH &amp; Biểu đồ Hct–PLT</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
+            <input id="chk-exp-temp" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+            <span>Biểu đồ Nhiệt độ</span>
+          </label>
+          <div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 font-semibold text-slate-700">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chk-exp-vitals" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+              <span>Sinh hiệu</span>
+            </label>
+            <select id="sel-exp-vitals-scope" class="text-[10px] font-bold bg-slate-100 border border-slate-200 rounded px-1 py-0.5 text-slate-700 focus:outline-none">
+              <option value="48h">48h gần nhất</option>
+              <option value="all">Tất cả</option>
+            </select>
+          </div>
+          <div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 font-semibold text-slate-700">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chk-exp-labs" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+              <span>Bảng CLS</span>
+            </label>
+            <select id="sel-exp-labs-scope" class="text-[10px] font-bold bg-slate-100 border border-slate-200 rounded px-1 py-0.5 text-slate-700 focus:outline-none">
+              <option value="5d">5 ngày</option>
+              <option value="all">Tất cả</option>
+            </select>
+          </div>
+          <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
+            <input id="chk-exp-imaging" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+            <span>CĐHA &amp; Test</span>
+          </label>
+          <div class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-white border border-slate-200 font-semibold text-slate-700">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="chk-exp-timeline" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+              <span>Diễn biến &amp; Y lệnh</span>
+            </label>
+            <select id="sel-exp-timeline-scope" class="text-[10px] font-bold bg-slate-100 border border-slate-200 rounded px-1 py-0.5 text-slate-700 focus:outline-none">
+              <option value="all">Đầy đủ</option>
+              <option value="3d">3 ngày</option>
+            </select>
+          </div>
+          <label class="inline-flex items-center gap-1.5 px-2 py-1 rounded-lg bg-white border border-slate-200 cursor-pointer select-none font-semibold text-slate-700">
+            <input id="chk-exp-todos" type="checkbox" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500">
+            <span>Việc cần làm</span>
+          </label>
+        </div>
+
+        <!-- Row 3: Zalo warning + Action buttons -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
+          <div id="export-zalo-warning" class="hidden text-[11px] font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1">
+            ⚠️ Hồ sơ khá dài — ảnh PNG gửi Zalo có thể bị nén mờ chữ; nên chọn <strong>Xuất PDF</strong> hoặc rút gọn bớt mục.
+          </div>
+          <div class="flex flex-wrap items-center gap-2 ml-auto">
+            <button id="btn-do-export-copy" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-violet-600 text-white hover:bg-violet-700 shadow-xs transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span>Copy ảnh</span>
+            </button>
+            <button id="btn-do-export-png" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 shadow-xs transition">
+              <i data-lucide="image" class="w-3.5 h-3.5"></i>
+              <span>Tải ảnh PNG</span>
+            </button>
+            <button id="btn-do-export-pdf" type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-xs transition">
+              <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+              <span>Xuất / In PDF</span>
+            </button>
+          </div>
         </div>
       </div>
 
-      <div class="p-4 sm:p-5 overflow-y-auto custom-scroll bg-slate-100/80 flex-1">
-        <div id="export-preview-card" class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 text-slate-900 max-w-2xl mx-auto space-y-4">
+      <div class="p-3 sm:p-5 overflow-y-auto custom-scroll bg-slate-100/80 flex-1">
+        <div id="export-preview-card" class="bg-white rounded-xl border border-slate-200 shadow-sm p-4 sm:p-6 text-slate-900 max-w-2xl mx-auto space-y-4">
         </div>
       </div>
     </div>
@@ -3026,13 +3110,13 @@
           const pid = targetPatientId || state.selectedId;
           if (pid === SHIFT_NOTE_RECORD_ID) {
             state.shiftNotebook = state.shiftNotebook || { note: '', todos: [], updatedAt: 0, updatedBy: '' };
-            state.shiftNotebook.updatedAt = now;
+            state.shiftNotebook.updatedAt = Math.max(now, Number(state.shiftNotebook.updatedAt || 0) + 1);
             if (syncConfig.doctorName) state.shiftNotebook.updatedBy = syncConfig.doctorName;
             dirtyPatientIds.add(SHIFT_NOTE_RECORD_ID);
           } else if (pid && !deletedPatientIds.has(pid)) {
             const p = state.patients.find((x) => x.id === pid);
             if (p) {
-              p.updatedAt = now;
+              p.updatedAt = Math.max(now, Number(p.updatedAt || 0) + 1);
               if (syncConfig.doctorName) p.updatedBy = syncConfig.doctorName;
               dirtyPatientIds.add(p.id);
             }
@@ -3911,9 +3995,24 @@
         { name: 'Racecadotril', category: 'support', regex: /(?:\bRacecadotril\b|\bSoshydra\b|\bHidrasec\b)/i },
         { name: 'Men vi sinh', category: 'support', regex: /(?:\bBacillus\s+subtilis\b|\bDOMUVAR\b|\bBacillus\s+claus+ii\b|\bEnterogermina\b|\bBioflora\b)/i },
         { name: 'Desloratadin', category: 'support', regex: /(?:\bDesloratadin[e]?\b|\bAerius\b)/i },
+        { name: 'Fexofenadin', category: 'support', regex: /(?:\bFexofenadin[e]?\b|\bXonatrix\b|\bTelfast\b)/i },
+        { name: 'Cetirizin', category: 'support', regex: /(?:\bLevocetirizin[e]?\b|\bCetirizin[e]?\b|\bZyrtec\b)/i },
+        { name: 'Loratadin', category: 'support', regex: /(?:\bLoratadin[e]?\b|\bClarityne\b)/i },
+        { name: 'Clorpheniramin', category: 'support', regex: /\bClorpheniramin[e]?\b/i },
+        { name: 'Montelukast', category: 'support', regex: /(?:\bMontelukast\b|\bSingulair\b)/i },
+        { name: 'Acetylcystein', category: 'support', regex: /(?:\bAcetylcystein[e]?\b|\bAcemuc\b|\bExomuc\b)/i },
+        { name: 'Ambroxol', category: 'support', regex: /(?:\bAmbroxol\b|\bMucosolvan\b)/i },
+        { name: 'Diosmectit (Smecta)', category: 'support', regex: /(?:\bDiosmectit[e]?\b|\bSmecta\b)/i },
+        { name: 'Domperidon', category: 'support', regex: /(?:\bDomperidon[e]?\b|\bMotilium\b)/i },
+        { name: 'Ondansetron', category: 'support', regex: /\bOndansetron\b/i },
+        { name: 'Phosphalugel', category: 'support', regex: /(?:\bPhosphalugel\b|Nhôm\s+phosphat)/i },
+        { name: 'Calci glucoheptonat', category: 'support', regex: /(?:Calci\s*glucoheptonat|Calcium\s*corbiere)/i },
         { name: 'Guacanyl', category: 'support', regex: /(?:\bGuacanyl\b|\bTerbutalin\b)/i },
         { name: 'Kẽm (Zinc)', category: 'support', regex: /(?:Kẽm\s+gluconat|\bSnapcef\b|\bZinc\b)/i },
-        { name: 'Xisat xịt mũi', category: 'support', regex: /\bXisat\b/i }
+        { name: 'Xisat xịt mũi', category: 'support', regex: /\bXisat\b/i },
+        { name: 'Paracetamol', category: 'prn', regex: /(?:\bParacetamol\b|\bAcetaminophen\b|\bPartamol\b|\bEfferalgan\b|\bHapacol\b)/i },
+        { name: 'Ibuprofen', category: 'prn', regex: /(?:\bIbuprofen\b|\bBrufen\b|\bSotstop\b)/i },
+        { name: 'Oresol', category: 'prn', regex: /(?:\bOresol\b|\bOrezol\b|\bHydrite\b|Natri\s+clorid\s*\+\s*natri\s+citrat)/i }
       ];
 
       const NORMAL_BOILERPLATE_REGEX = /^(?:trẻ tỉnh(?: táo)?|bệnh tỉnh|tỉnh(?: táo)?|linh hoạt|tiếp xúc tốt|tỉnh(?: táo)?\s*tiếp xúc tốt|da(?: niêm mạc)?(?: môi)? hồng|môi hồng|tim đều(?:[,\s]*(?:rõ|mạch rõ|mạch quay rõ|refill\s*<\s*[23]s))*|tim rõ|tim phổi rõ|mạch quay rõ|mạch rõ|mạch đều(?: rõ)?|chi ấm|refill\s*<\s*[23](?:\s*s|giây)?|thở đều(?: không gắng sức)?|không gắng sức|phổi thông khí rõ|phổi không (?:ran|rale)|chưa nghe (?:ran|rale)|không nghe (?:ran|rale)|không (?:ran|rale)|bụng mềm|gan\s*\(-\)|lách\s*\(-\)|gan\s*lách\s*\(-\)|họng sạch|cứng cổ\s*\(-\)|dấu màng não\s*\(-\)|không dấu màng não|không ban(?: da)?|không (?:có )?ban(?: da)?|không chấm xuất huyết|không xuất huyết|không co giật|không nôn|không đau bụng|tiểu vàng(?: trong)?|tiêu tiểu thường|đại tiểu tiện thường|đại tiện thường|phân thường|chủ nhật|thứ\s*[2-7]|thăm khám|khám|hiện tại|tiền sử|xem xét nghiệm|biến chứng\s*:\s*chưa|bệnh kèm\s*:\s*không)$/i;
@@ -4020,6 +4119,7 @@
           const doseMatch = line.match(/(?:Uống|Khí dung|Tiêm|Truyền|Đặt hậu môn|Xịt mũi)\s*[:\-]?\s*([^;\n]+(?:;\s*(?:Sáng|Trưa|Chiều|Tối)[^;\n]*)*)/i);
           const doseText = doseMatch ? doseMatch[0].replace(/\s+/g, ' ').trim() : (qtyNum ? `x ${qtyNum} ${qtyUnit}` : '');
 
+          let matchedCanonical = false;
           for (const drug of CANONICAL_DRUGS) {
             if (drug.exclude && drug.exclude.test(line)) continue;
             if (drug.regex.test(line)) {
@@ -4033,7 +4133,34 @@
                 detail: doseText || line.slice(0, 80),
                 raw: line
               });
+              matchedCanonical = true;
               break;
+            }
+          }
+          // Fallback generic HIS drug parser so uncatalogued medications are never silently dropped
+          if (!matchedCanonical && (qtyMatch || doseMatch) && !/^(?:Dịch vụ|Xét nghiệm|Tổng phân tích|Đo hoạt độ|Siêu âm|X-quang|Chụp|Điện tim|Bơm tiêm|Kim luồn|Dây truyền|Bông|Gạc|Găng)/i.test(line)) {
+            let genericName = line
+              .replace(/^\(\d{1,2}\)\s*/, '')
+              .replace(/\s+x\s*\d+(?:[.,]\d+)?\s*(?:Gói|Ống|Viên|Lọ|Chai|ml|Tuýp|Lần).*$/i, '')
+              .replace(/;.*$/, '')
+              .trim();
+            const parenM = genericName.match(/^([^(]+?)\s*\(([^)]+)\)/);
+            if (parenM) {
+              const activeIng = parenM[1].trim();
+              genericName = activeIng.length <= 32 ? activeIng : parenM[2].trim().split(/\s+\d/)[0].trim();
+            }
+            if (genericName.length > 36) genericName = genericName.slice(0, 36).trim();
+            if (genericName.length >= 3 && !/^\d+$/.test(genericName)) {
+              meds.push({
+                name: genericName,
+                category: 'support',
+                explicitDayNum,
+                isPatientSupplied,
+                qtyNum,
+                qtyUnit,
+                detail: doseText || line.slice(0, 80),
+                raw: line
+              });
             }
           }
         }
@@ -4070,6 +4197,7 @@
             const modified = [];
             currMap.forEach((m, name) => {
               if (!prevInpatientMap.has(name)) {
+                if (m.category === 'prn') return;
                 added.push(name + (m.explicitDayNum ? ` (N${m.explicitDayNum})` : ''));
               } else {
                 const prev = prevInpatientMap.get(name);
@@ -4660,6 +4788,11 @@
         const days = (patient && patient.days ? patient.days : [])
           .slice()
           .sort((a, b) => String(a.dateKey || '').localeCompare(String(b.dateKey || '')));
+        const stats = computeAntibioticStats(patient) || [];
+        const statsMap = new Map();
+        stats.forEach((s) => {
+          if (s && s.name) statsMap.set(String(s.name).trim().toLowerCase(), s);
+        });
         const seenAbx = new Set();
         const markers = [];
 
@@ -4677,13 +4810,16 @@
             const timeStr = normalizeClockHHMM(ab.firstDoseTime || (matchingInpatient && matchingInpatient.firstDoseTime))
               || extractEarliestDoseTime(ab.detail || (matchingInpatient && (matchingInpatient.raw || matchingInpatient.detail)) || '', '08:00');
             const ms = vitalEntryToMs(d.dateKey, timeStr);
+            const st = statsMap.get(normName);
             if (!Number.isNaN(ms)) {
               markers.push({
                 name: ab.name,
                 dateKey: d.dateKey,
                 dateLabel: d.dateLabel || d.dateKey,
                 time: timeStr,
-                ms
+                ms,
+                isActive: st ? Boolean(st.isActive) : true,
+                dayCount: st ? st.dayCount : null
               });
             }
           });
@@ -4855,23 +4991,40 @@
         if (!clinicalText) return [];
         const items = [];
         const lines = String(clinicalText).split('\n');
+        const SUB_HEADER_RE = /^(?:Tiền\s*sử\s*(?:dị\s*ứng|bệnh\s*lý|bản\s*thân|gia\s*đình|sản\s*khoa|nội\s*khoa|ngoại\s*khoa|khác)?|Dị\s*ứng)\s*:\s*/i;
         const isNormalFrag = (frag) => {
-          const c = String(frag || '').replace(/[.:;\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+          const stripped = String(frag || '').replace(SUB_HEADER_RE, '').trim();
+          const c = stripped.replace(/[.:;\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
           if (!c || c.length < 3) return true;
-          return /^(?:không\s*(?:dị\s*ứng|co\s*giật|bệnh\s*lý|có|rõ|bất\s*thường)|chưa\s*(?:ghi\s*nhận|phát\s*hiện)\s*(?:bệnh\s*lý|bất\s*thường|dị\s*ứng)?|bình\s*thường|khỏe\s*mạnh|bt)$/i.test(c);
+          return /^(?:không(?:\s+có)?(?:\s+(?:tiền\s*sử|dị\s*ứng|co\s*giật|bệnh\s*lý|bất\s*thường|rõ|gì|ghi\s*nhận|phát\s*hiện))?(?:\s+(?:bất\s*thường|đặc\s*biệt|khác))*|chưa(?:\s+có)?\s*(?:ghi\s*nhận|phát\s*hiện|thấy)(?:\s+(?:tiền\s*sử|dị\s*ứng|bệnh\s*lý|bất\s*thường|gì|rõ))*(?:\s+(?:bất\s*thường|đặc\s*biệt|khác))*|bình\s*thường|khỏe\s*mạnh|bt)$/i.test(c);
         };
         for (const line of lines) {
-          const m = line.match(/^\s*(?:-\s*)?Tiền\s*sử\s*:\s*(.+)$/i);
+          const m = line.match(/^\s*(?:-\s*)?Tiền\s*sử\s*(?:bản\s*thân|bệnh\s*lý|dị\s*ứng)?\s*:\s*(.+)$/i);
           if (!m) continue;
           const rawVal = m[1].trim();
           if (!rawVal) continue;
-          // If it contains detailed medical history (like endoscopy/dates/colons), keep whole cleaned line minus leading normal phrases
-          if (rawVal.includes(':') || /\d{1,2}\/\d{1,2}/.test(rawVal)) {
-            if (!isNormalFrag(rawVal)) items.push(rawVal);
-          } else {
-            const frags = rawVal.split(/[,;]+/).map((x) => x.trim()).filter((x) => x && !isNormalFrag(x));
-            if (frags.length > 0) items.push(frags.join(', '));
+          // Split by inline sub-headers ("Tiền sử dị ứng:", "Tiền sử bệnh lý:") and semicolons first
+          const majorParts = rawVal
+            .split(/(?=\bTiền\s*sử\s*(?:dị\s*ứng|bệnh\s*lý|bản\s*thân|gia\s*đình|sản\s*khoa|nội\s*khoa|ngoại\s*khoa)\s*:)|\s*;\s*/i)
+            .map((s) => s.trim())
+            .filter(Boolean);
+          const keptParts = [];
+          for (const part of majorParts) {
+            const isAllergySub = /^Tiền\s*sử\s*dị\s*ứng\s*:/i.test(part);
+            const cleaned = part.replace(SUB_HEADER_RE, '').replace(/^[.;,\-–\s]+|[.;,\s]+$/g, '').trim();
+            if (!cleaned || isNormalFrag(cleaned)) continue;
+            // If comma-separated short clauses without dates/colons, filter out normal sub-clauses
+            if (!cleaned.includes(':') && !/\d{1,2}\/\d{1,2}/.test(cleaned)) {
+              const subFrags = cleaned.split(/\s*,\s*/).map((x) => x.trim()).filter((x) => x && !isNormalFrag(x));
+              if (subFrags.length > 0) {
+                const joined = subFrags.join(', ');
+                keptParts.push(isAllergySub && !/^dị\s*ứng/i.test(joined) ? `Dị ứng: ${joined}` : joined);
+              }
+            } else {
+              keptParts.push(isAllergySub && !/^dị\s*ứng/i.test(cleaned) ? `Dị ứng: ${cleaned}` : cleaned);
+            }
           }
+          if (keptParts.length > 0) items.push(keptParts.join('; '));
         }
         return items;
       }
@@ -5605,8 +5758,22 @@
         if (!patient.isDengue && patient.feverOnset) {
           const fi = computeFeverTimeline(patient.feverOnset, patient.feverOnsetPeriod, patient.feverOnsetExactTime);
           if (fi && fi.illnessDay >= 5) {
-            longFever = true;
-            feverDay = fi.illnessDay;
+            const fStat = computeFeverFreeStatus(patient.vitalsLog);
+            let isStillFebrile = true;
+            if (fStat) {
+              // Only show prolonged-fever alert if currently febrile or had fever within last 24h
+              isStillFebrile = (fStat.status === 'febrile' || fStat.status === 'afebrile_lt24');
+            } else {
+              const sortedDays = (patient.days || []).slice().sort((a, b) => String(a.dateKey || a.date || '').localeCompare(String(b.dateKey || b.date || '')));
+              const latestDay = sortedDays[sortedDays.length - 1];
+              if (latestDay && latestDay.feverStatus === 'Hết sốt') {
+                isStillFebrile = false;
+              }
+            }
+            if (isStillFebrile) {
+              longFever = true;
+              feverDay = fi.illnessDay;
+            }
           }
         }
         const abStats = computeAntibioticStats(patient);
@@ -6325,6 +6492,20 @@
         }).join('');
       }
 
+      function classifyLabDirection(key, val) {
+        if (val === undefined || val === null || Number.isNaN(Number(val))) return 'normal';
+        const v = Number(val);
+        if (key === 'wbc') return v > 15 ? 'high' : (v < 4 ? 'low' : 'normal');
+        if (key === 'neu') return v > 70 ? 'high' : 'normal';
+        if (key === 'lym') return v > 70 ? 'high' : (v < 15 ? 'low' : 'normal');
+        if (key === 'hgb') return v < 110 ? 'low' : 'normal';
+        if (key === 'hct') return v >= 42 ? 'high' : (v < 30 ? 'low' : 'normal');
+        if (key === 'plt') return v < 50 ? 'critical' : (v < 150 ? 'low' : 'normal');
+        if (key === 'crp') return v > 10 ? 'high' : 'normal';
+        if (key === 'ast' || key === 'alt') return v >= 400 ? 'critical' : (v > 50 ? 'high' : 'normal');
+        return 'normal';
+      }
+
       function renderLabTrendTable(patient) {
         const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
         const activeLabDefs = LAB_DEFS.filter((def) => days.some((d) => d.labs && d.labs[def.key] !== undefined));
@@ -6339,14 +6520,106 @@
 
         const labDays = days.filter((d) => d.labs && Object.keys(d.labs).length > 0);
         const baselineHct = patient.isDengue ? getEffectiveBaselineHct(patient) : null;
+        const latestDayIdx = labDays.length - 1;
+
+        // Core 5 KPI Strip: WBC, Hct, PLT, CRP, AST/ALT
+        const getLatestPair = (key) => {
+          const vals = [];
+          labDays.forEach((d) => {
+            if (d.labs && d.labs[key] !== undefined) vals.push({ val: d.labs[key], dateShort: (d.dateLabel || '').slice(0, 5) });
+          });
+          if (vals.length === 0) return null;
+          return { curr: vals[vals.length - 1], prev: vals.length >= 2 ? vals[vals.length - 2] : null };
+        };
+
+        const kpiCards = [];
+        const buildSingleKpi = (key, label, unit) => {
+          const pair = getLatestPair(key);
+          if (!pair) return;
+          const v = pair.curr.val;
+          const p = pair.prev ? pair.prev.val : null;
+          let dir = classifyLabDirection(key, v);
+          if (key === 'plt' && p !== null && p > 0 && (p - v) / p >= 0.25) dir = 'critical';
+          if (key === 'hct' && patient.isDengue && baselineHct > 0 && ((v - baselineHct) / baselineHct) * 100 >= 20) dir = 'critical';
+          let arrowHtml = '';
+          if (p !== null && v !== p) {
+            const up = v > p;
+            const goodTrend = (key === 'plt' && up) || ((key === 'crp' || key === 'ast' || key === 'alt') && !up);
+            const arrCls = goodTrend ? 'text-emerald-600' : (dir === 'critical' ? 'text-red-700' : 'text-slate-500');
+            arrowHtml = `<span class="text-[11px] font-bold ${arrCls}">${up ? '↑' : '↓'}</span>`;
+          }
+          const cardCls = dir === 'critical'
+            ? 'bg-red-50 border-red-300 text-red-900'
+            : dir === 'high'
+              ? 'bg-rose-50/80 border-rose-200 text-rose-900'
+              : dir === 'low'
+                ? 'bg-indigo-50/80 border-indigo-200 text-indigo-900'
+                : 'bg-slate-50 border-slate-200 text-slate-800';
+          const tagHtml = dir === 'critical'
+            ? '<span class="text-[9px] font-bold px-1 rounded bg-red-600 text-white">!</span>'
+            : dir === 'high'
+              ? '<span class="text-[9px] font-bold text-rose-600">Cao</span>'
+              : dir === 'low'
+                ? '<span class="text-[9px] font-bold text-indigo-600">Thấp</span>'
+                : '';
+          kpiCards.push(`
+            <div class="px-2.5 py-1.5 rounded-xl border ${cardCls} min-w-[76px]">
+              <div class="flex items-center justify-between gap-1 text-[10px] font-bold opacity-80">
+                <span>${label}</span>
+                ${tagHtml}
+              </div>
+              <div class="text-sm font-extrabold leading-tight mt-0.5 flex items-baseline gap-1">
+                <span>${v}</span>${arrowHtml}
+                <span class="text-[9px] font-normal opacity-65">${unit}</span>
+              </div>
+              <div class="text-[9px] opacity-60 mt-0.5">${escapeHtml(pair.curr.dateShort)}</div>
+            </div>
+          `);
+        };
+
+        buildSingleKpi('wbc', 'WBC', 'G/L');
+        buildSingleKpi('hct', 'Hct', '%');
+        buildSingleKpi('plt', 'PLT', 'G/L');
+        buildSingleKpi('crp', 'CRP', 'mg/L');
+        const astPair = getLatestPair('ast');
+        const altPair = getLatestPair('alt');
+        if (astPair || altPair) {
+          const av = astPair ? astPair.curr.val : '—';
+          const lv = altPair ? altPair.curr.val : '—';
+          const maxL = Math.max(astPair ? Number(astPair.curr.val) : 0, altPair ? Number(altPair.curr.val) : 0);
+          const lDir = maxL >= 400 ? 'critical' : (maxL > 50 ? 'high' : 'normal');
+          const lCls = lDir === 'critical' ? 'bg-red-50 border-red-300 text-red-900' : lDir === 'high' ? 'bg-rose-50/80 border-rose-200 text-rose-900' : 'bg-slate-50 border-slate-200 text-slate-800';
+          const lDate = (astPair || altPair).curr.dateShort;
+          kpiCards.push(`
+            <div class="px-2.5 py-1.5 rounded-xl border ${lCls} min-w-[92px]">
+              <div class="flex items-center justify-between gap-1 text-[10px] font-bold opacity-80">
+                <span>AST / ALT</span>
+                ${lDir === 'critical' ? '<span class="text-[9px] font-bold px-1 rounded bg-red-600 text-white">≥400</span>' : lDir === 'high' ? '<span class="text-[9px] font-bold text-rose-600">Tăng</span>' : ''}
+              </div>
+              <div class="text-sm font-extrabold leading-tight mt-0.5">${av} <span class="opacity-40 font-normal">/</span> ${lv}</div>
+              <div class="text-[9px] opacity-60 mt-0.5">${escapeHtml(lDate)} · U/L</div>
+            </div>
+          `);
+        }
+
+        const kpiStripHtml = kpiCards.length > 0 ? `
+          <div class="mb-2.5 flex flex-wrap items-stretch gap-1.5">
+            ${kpiCards.join('')}
+          </div>
+          <div class="mb-2 flex flex-wrap items-center gap-3 text-[10px] text-slate-500">
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Tăng cao</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Giảm thấp</span>
+            <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-600"></span>Nguy hiểm (PLT&lt;50 / tụt ≥25% / Hct+20%)</span>
+          </div>` : '';
 
         const validLabKeys = new Set(labDays.map((d) => d.dateKey));
         state.selectedLabDates = (state.selectedLabDates || []).filter((k) => validLabKeys.has(k));
         const selectedLabSet = new Set(state.selectedLabDates);
 
-        const headerCols = labDays.map((d) => {
+        const headerCols = labDays.map((d, colIdx) => {
           const illnessN = patient.isDengue ? computeIllnessDayForDateKey(patient.feverOnset, d.dateKey) : null;
           const isChecked = selectedLabSet.has(d.dateKey);
+          const isLatestCol = colIdx === latestDayIdx && labDays.length > 1;
           const sampleTimes = (d.labSamples || []).map((s) => s.time).filter(Boolean);
           const timeBadge = sampleTimes.length === 1
             ? `<div class="text-[10px] font-normal text-slate-400">${escapeHtml(sampleTimes[0])}</div>`
@@ -6354,7 +6627,7 @@
               ? `<div class="text-[10px] font-semibold text-teal-600">${sampleTimes.length} lần XN</div>`
               : '';
           return `
-            <th class="px-3 py-2 text-right font-semibold text-slate-600 whitespace-nowrap transition ${state.labDeleteMode && isChecked ? 'bg-red-50' : ''}">
+            <th class="px-3 py-2 text-right font-semibold whitespace-nowrap transition ${state.labDeleteMode && isChecked ? 'bg-red-50 text-slate-700' : isLatestCol ? 'bg-teal-50/70 text-teal-900 border-l border-teal-200/70' : 'text-slate-600'}">
               ${state.labDeleteMode ? `
                 <label class="inline-flex items-center justify-end gap-1.5 cursor-pointer select-none">
                   <input type="checkbox" data-select-lab-day="${escapeHtml(d.dateKey)}" ${isChecked ? 'checked' : ''}
@@ -6368,19 +6641,41 @@
           `;
         }).join('');
 
-        const rowsHtml = activeLabDefs.map((def) => {
+        const getLabGroup = (key) => {
+          if (['wbc', 'neu', 'lym', 'hgb', 'hct', 'plt'].includes(key)) return 'hema';
+          if (['crp', 'pct'].includes(key)) return 'inflam';
+          return 'biochem';
+        };
+        const groupLabelMap = { hema: 'Huyết học', inflam: 'Chỉ số viêm', biochem: 'Men gan / Sinh hóa' };
+        let lastGroup = null;
+
+        const rowsHtml = activeLabDefs.map((def, rowIdx) => {
+          const grp = getLabGroup(def.key);
+          let groupSepHtml = '';
+          if (grp !== lastGroup) {
+            lastGroup = grp;
+            groupSepHtml = `
+              <tr class="bg-slate-100/80 border-t border-slate-200">
+                <td colspan="${labDays.length + 1}" class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">${groupLabelMap[grp]}</td>
+              </tr>`;
+          }
           let prevVal = null;
-          const cells = labDays.map((d) => {
+          const zebraBg = rowIdx % 2 === 1 ? 'bg-slate-50/60' : 'bg-white';
+          const cells = labDays.map((d, colIdx) => {
+            const isLatestCol = colIdx === latestDayIdx && labDays.length > 1;
+            const latestBorder = isLatestCol ? 'border-l border-teal-100 ' : '';
             const val = d.labs[def.key];
             if (val === undefined) {
-              return `<td class="px-3 py-2 text-right text-slate-300">—</td>`;
+              return `<td class="px-3 py-2 text-right text-slate-300 ${latestBorder}${isLatestCol ? 'bg-teal-50/20' : ''}">—</td>`;
             }
-            const abnormal = def.isAbnormal(val);
+            const dir = classifyLabDirection(def.key, val);
             let arrow = '';
             let highlightDrop = false;
-            if (prevVal !== null) {
-              if (val > prevVal) arrow = ' <span class="text-[10px]">↑</span>';
-              else if (val < prevVal) arrow = ' <span class="text-[10px]">↓</span>';
+            if (prevVal !== null && val !== prevVal) {
+              const up = val > prevVal;
+              const goodTrend = (def.key === 'plt' && up) || ((def.key === 'crp' || def.key === 'ast' || def.key === 'alt') && !up);
+              const arrColor = goodTrend ? 'text-emerald-600' : (def.key === 'plt' && !up ? 'text-red-600' : 'opacity-70');
+              arrow = ` <span class="text-[10px] font-bold ${arrColor}">${up ? '↑' : '↓'}</span>`;
               if (def.key === 'plt' && prevVal > 0 && (prevVal - val) / prevVal >= 0.25) {
                 highlightDrop = true;
               }
@@ -6403,11 +6698,15 @@
               }
             }
 
-            let cellCls = 'text-slate-800 font-medium';
-            if (hctDanger || abnormal || highlightDrop) {
-              cellCls = 'text-red-700 font-bold bg-red-50/70';
+            let cellCls = isLatestCol ? 'text-slate-900 font-bold bg-teal-50/25' : 'text-slate-800 font-medium';
+            if (hctDanger || dir === 'critical' || highlightDrop) {
+              cellCls = 'text-red-800 font-extrabold bg-red-50/90';
             } else if (hctWarn) {
-              cellCls = 'text-amber-800 font-bold bg-amber-50/70';
+              cellCls = 'text-amber-800 font-bold bg-amber-50/80';
+            } else if (dir === 'high') {
+              cellCls = 'text-rose-700 font-bold bg-rose-50/70';
+            } else if (dir === 'low') {
+              cellCls = 'text-indigo-700 font-bold bg-indigo-50/70';
             }
 
             // Same-day multi-timepoint breakdown (e.g. Dengue Hct/PLT drawn 2-4 times/day)
@@ -6419,12 +6718,13 @@
               : '';
 
             const isColSelected = selectedLabSet.has(d.dateKey);
-            return `<td class="px-3 py-2 text-right whitespace-nowrap align-top ${isColSelected ? 'bg-red-50/60 ring-1 ring-inset ring-red-100 ' : ''}${cellCls}"><div>${val}${arrow}</div>${hctDeltaHtml}${multiTimeHtml}</td>`;
+            return `<td class="px-3 py-2 text-right whitespace-nowrap align-top ${latestBorder}${isColSelected ? 'bg-red-50/60 ring-1 ring-inset ring-red-100 ' : ''}${cellCls}"><div>${val}${arrow}</div>${hctDeltaHtml}${multiTimeHtml}</td>`;
           }).join('');
 
           return `
-            <tr class="border-t border-slate-100 hover:bg-slate-50/60">
-              <td class="px-3 py-2 font-semibold text-slate-800 whitespace-nowrap">
+            ${groupSepHtml}
+            <tr class="border-t border-slate-100 ${zebraBg} hover:bg-teal-50/30 transition-colors">
+              <td class="sticky left-0 z-10 ${zebraBg} px-3 py-2 font-semibold text-slate-800 whitespace-nowrap border-r border-slate-100 shadow-[2px_0_4px_-2px_rgba(15,23,42,0.06)]">
                 ${escapeHtml(def.label)} <span class="text-[10px] font-normal text-slate-400">(${escapeHtml(def.unit)})</span>
               </td>
               ${cells}
@@ -6437,24 +6737,25 @@
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-1 border-b border-slate-100">
             <div class="flex items-center gap-1.5">
               <button id="btn-toggle-all-labs" type="button"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 transition">
-                <i data-lucide="${allLabsSelected ? 'check-square' : 'square'}" class="w-3.5 h-3.5 text-slate-500"></i>
-                <span>${allLabsSelected ? 'Bỏ chọn tất cả' : `Chọn tất cả (${labDays.length})`}</span>
+                class="text-[11px] font-semibold px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                ${allLabsSelected ? 'Bỏ chọn tất cả' : 'Chọn tất cả'}
               </button>
-              <button id="btn-toggle-lab-delete-mode" type="button"
-                class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:bg-slate-100 transition">Xong</button>
+              <span class="text-[11px] text-slate-500">Đã chọn <strong class="text-slate-800">${selectedLabSet.size}</strong>/${labDays.length} ngày XN</span>
             </div>
-            ${selectedLabSet.size > 0 ? `
-              <button id="btn-delete-selected-labs" type="button"
-                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-red-600 text-white hover:bg-red-700 shadow-xs transition">
-                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            <div class="flex items-center gap-1.5">
+              <button id="btn-delete-selected-labs" type="button" ${selectedLabSet.size === 0 ? 'disabled' : ''}
+                class="inline-flex items-center gap-1 text-[11px] font-semibold px-2.5 py-1 rounded-lg transition ${selectedLabSet.size > 0 ? 'bg-red-600 text-white hover:bg-red-700 shadow-xs' : 'bg-slate-100 text-slate-400 cursor-not-allowed'}">
+                <i data-lucide="trash-2" class="w-3 h-3"></i>
                 <span>Xóa (${selectedLabSet.size})</span>
               </button>
-            ` : ''}
+              <button id="btn-cancel-lab-delete" type="button"
+                class="text-[11px] font-semibold px-2 py-1 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition">
+                Xong
+              </button>
+            </div>
           </div>
         ` : '';
 
-        // Compact Pediatric Microcytic Anemia / Mentzer Index hint (1 single line for latest CBC; expandable if > 1 sample)
         const rbcMatchDays = labDays
           .filter((d) => d.rbcMeta && ((d.rbcMeta.mcv !== undefined && d.rbcMeta.mcv < 75) || (d.rbcMeta.mch !== undefined && d.rbcMeta.mch < 25)));
         const formatRbcParts = (m) => {
@@ -6470,7 +6771,7 @@
           }
           return `${parts.join(' · ')}${mentzerTxt}`;
         };
-        let rbcHintHtml = '';
+                let rbcHintHtml = '';
         if (rbcMatchDays.length > 0) {
           const latestRbcDay = rbcMatchDays[rbcMatchDays.length - 1];
           const multiCount = rbcMatchDays.length;
@@ -6511,12 +6812,13 @@
         }
 
         return `
+          ${kpiStripHtml}
           ${labBulkBar}
-          <div class="overflow-x-auto custom-scroll">
+          <div class="overflow-x-auto custom-scroll rounded-xl border border-slate-200/80">
             <table class="w-full text-xs border-collapse">
               <thead>
                 <tr class="bg-slate-50 border-b border-slate-200">
-                  <th class="px-3 py-2 text-left font-semibold text-slate-600">Chỉ số</th>
+                  <th class="sticky left-0 z-10 bg-slate-50 px-3 py-2 text-left font-bold text-slate-600 border-r border-slate-200/70">Chỉ số</th>
                   ${headerCols}
                 </tr>
               </thead>
@@ -6526,7 +6828,6 @@
           ${rbcHintHtml}
         `;
       }
-
 
       function renderTempVitalsInnerHtml(patient, dividerClass = 'border-slate-100') {
         const fStat = computeFeverFreeStatus(patient && patient.vitalsLog);
@@ -6550,13 +6851,16 @@
                   <canvas id="temp-abx-chart"></canvas>
                 </div>
                 ${abxMarkers.length > 0 ? `
-                  <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-indigo-800">
+                  <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                     <span class="font-semibold text-slate-500">Mốc KS:</span>
                     ${abxMarkers.map((mk) => {
+                      if (!mk.isActive) {
+                        return `<span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-500 font-medium">💊 ${escapeHtml(mk.name)} (${escapeHtml(mk.dateLabel.slice(0, 5))} · Đã ngưng)</span>`;
+                      }
                       const latestMs = fStat && fStat.latest ? vitalEntryToMs(fStat.latest.dateKey, fStat.latest.time) : NaN;
                       const elapsedH = !Number.isNaN(latestMs) && latestMs >= mk.ms ? Math.round((latestMs - mk.ms) / 3600000) : null;
                       const elapsedTag = elapsedH !== null ? ` · +${elapsedH}h` : '';
-                      return `<span class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 font-semibold">💊 ${escapeHtml(mk.name)} (${escapeHtml(mk.dateLabel.slice(0, 5))} ${escapeHtml(mk.time)}${elapsedTag})</span>`;
+                      return `<span class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-800 font-semibold">💊 ${escapeHtml(mk.name)} (${escapeHtml(mk.dateLabel.slice(0, 5))} ${escapeHtml(mk.time)}${elapsedTag})</span>`;
                     }).join('')}
                   </div>
                 ` : ''}
@@ -7471,44 +7775,68 @@
             const { left, right, top, bottom } = chartArea;
 
             ctx.save();
-            const drawHLine = (val, color, label) => {
-              const y = scales.y.getPixelForValue(val);
-              if (y < top - 2 || y > bottom + 2) return;
+            // Soft fever zone shading above 37.5°C (no 38.5°C clutter line)
+            const yFever = scales.y.getPixelForValue(37.5);
+            if (yFever > top && yFever <= bottom) {
               ctx.save();
+              ctx.fillStyle = 'rgba(254, 226, 226, 0.28)';
+              ctx.fillRect(left, top, right - left, Math.max(0, yFever - top));
               ctx.beginPath();
               ctx.setLineDash([5, 4]);
-              ctx.strokeStyle = color;
+              ctx.strokeStyle = '#d97706';
               ctx.lineWidth = 1.25;
-              ctx.moveTo(left, y);
-              ctx.lineTo(right, y);
+              ctx.moveTo(left, yFever);
+              ctx.lineTo(right, yFever);
               ctx.stroke();
               ctx.setLineDash([]);
               ctx.font = '600 10px Inter, system-ui, sans-serif';
-              ctx.fillStyle = color;
+              ctx.fillStyle = '#b45309';
               ctx.textAlign = 'right';
               ctx.textBaseline = 'bottom';
-              ctx.fillText(label, right - 4, y - 3);
+              ctx.fillText('37.5°C Ngưỡng sốt', right - 4, yFever - 3);
               ctx.restore();
-            };
-            drawHLine(37.5, '#d97706', '37.5°C Ngưỡng sốt');
-            drawHLine(38.5, '#dc2626', '38.5°C Sốt cao');
+            }
+
+            // Label peak fever point & latest temperature point for quick mobile reading
+            if (points.length > 0) {
+              let peakIdx = 0;
+              for (let i = 1; i < points.length; i++) {
+                if (points[i].y >= points[peakIdx].y) peakIdx = i;
+              }
+              const lastIdx = points.length - 1;
+              const labelIndices = peakIdx === lastIdx ? [lastIdx] : [peakIdx, lastIdx];
+              labelIndices.forEach((idx) => {
+                const pt = points[idx];
+                const px = scales.x.getPixelForValue(pt.x);
+                const py = scales.y.getPixelForValue(pt.y);
+                if (px < left || px > right || py < top || py > bottom) return;
+                ctx.save();
+                ctx.font = '700 10px Inter, system-ui, sans-serif';
+                ctx.fillStyle = pt.y >= 38.5 ? '#b91c1c' : pt.y >= 37.5 ? '#c2410c' : '#0f766e';
+                ctx.textAlign = px > right - 26 ? 'right' : (px < left + 26 ? 'left' : 'center');
+                ctx.textBaseline = py < top + 20 ? 'top' : 'bottom';
+                ctx.fillText(`${pt.y.toFixed(1)}°`, px, py < top + 20 ? py + 7 : py - 7);
+                ctx.restore();
+              });
+            }
 
             const placedLabels = [];
             markerPoints.forEach((mk) => {
               const x = scales.x.getPixelForValue(mk.x);
               if (x < left - 4 || x > right + 4) return;
+              const isAct = mk.isActive !== false;
               ctx.save();
               ctx.beginPath();
-              ctx.setLineDash([4, 3]);
-              ctx.strokeStyle = '#6366f1';
-              ctx.lineWidth = 1.5;
+              ctx.setLineDash(isAct ? [4, 3] : [2, 4]);
+              ctx.strokeStyle = isAct ? '#6366f1' : '#94a3b8';
+              ctx.lineWidth = isAct ? 1.5 : 1.1;
               ctx.moveTo(x, top + 2);
               ctx.lineTo(x, bottom);
               ctx.stroke();
               ctx.setLineDash([]);
 
-              const tagText = `💊 ${mk.name} ${mk.time}`;
-              ctx.font = '700 10px Inter, system-ui, sans-serif';
+              const tagText = isAct ? `💊 ${mk.name}` : `💊 ${mk.name} (ngưng)`;
+              ctx.font = `${isAct ? '700' : '600'} 10px Inter, system-ui, sans-serif`;
               const textW = ctx.measureText(tagText).width;
               const pillW = textW + 10;
               const pillH = 18;
@@ -7523,8 +7851,8 @@
               const pillY = top + 4 + row * (pillH + 4);
               placedLabels.push({ x1: pillX, x2: pillX + pillW, row });
 
-              ctx.fillStyle = '#eef2ff';
-              ctx.strokeStyle = '#818cf8';
+              ctx.fillStyle = isAct ? '#eef2ff' : '#f1f5f9';
+              ctx.strokeStyle = isAct ? '#818cf8' : '#cbd5e1';
               ctx.lineWidth = 1;
               ctx.beginPath();
               if (ctx.roundRect) {
@@ -7535,18 +7863,19 @@
               ctx.fill();
               ctx.stroke();
 
-              ctx.fillStyle = '#3730a3';
+              ctx.fillStyle = isAct ? '#3730a3' : '#64748b';
               ctx.textAlign = 'left';
               ctx.textBaseline = 'middle';
               ctx.fillText(tagText, pillX + 5, pillY + pillH / 2 + 0.5);
               ctx.restore();
             });
 
-            // 3. Subtle +48h and +72h evaluation markers from each antibiotic start (drawn only when inside chart window)
+            // 3. Evaluation markers (+48h / +72h) ONLY for ACTIVE antibiotics (skip stopped ones)
             const placedMilestones = [];
-            const hasMultiAbx = markerPoints.length > 1;
+            const activeMarkerPoints = markerPoints.filter((mk) => mk.isActive !== false);
+            const hasMultiAbx = activeMarkerPoints.length > 1;
             const milestones = [];
-            markerPoints.forEach((mk) => {
+            activeMarkerPoints.forEach((mk) => {
               [48, 72].forEach((hrs) => {
                 const mx = mk.x + hrs;
                 const px = scales.x.getPixelForValue(mx);
@@ -7727,7 +8056,7 @@
         const hasAllergyText = Boolean(patient.allergy && !/^không\s*(?:có|rõ)?$/i.test(patient.allergy.trim()));
         const isEditingAllergy = state.editingAllergyId === patient.id;
         const hasHandoffNote = Boolean(patient.handoffNote && patient.handoffNote.trim());
-        const isHandoffOpen = hasHandoffNote || Boolean(state.handoffOpenMap && state.handoffOpenMap[patient.id]);
+        const isHandoffOpen = Boolean(state.handoffOpenMap && state.handoffOpenMap[patient.id]);
 
         const allergyCardHtml = isEditingAllergy
           ? `<div class="mt-2.5 p-2.5 rounded-xl bg-red-50/90 border border-red-300 space-y-2">
@@ -7767,14 +8096,20 @@
                  </label>
                  <div class="flex items-center gap-2">
                    ${patient.handoffAt ? `<span class="text-[10px] font-medium text-amber-800/80">${patient.handoffBy ? `${escapeHtml(patient.handoffBy)} • ` : ''}${new Date(patient.handoffAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>` : ''}
-                   ${!hasHandoffNote ? `<button id="btn-collapse-handoff-note" type="button" class="text-[10px] font-medium text-slate-400 hover:text-slate-600">Ẩn</button>` : ''}
+                   <button id="btn-collapse-handoff-note" type="button" class="text-[10px] font-semibold text-slate-400 hover:text-slate-700">Thu gọn</button>
                  </div>
                </div>
                <div class="flex items-start gap-2">
                  <textarea id="input-handoff-note" rows="2" placeholder="VD: Chờ kết quả cấy máu chiều nay • Nếu hết sốt ≥48h + PLT >50 thì mai cho ra viện..."
                    class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none">${escapeHtml(patient.handoffNote || '')}</textarea>
-                 <button id="btn-save-handoff-note" type="button"
-                   class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition shadow-xs">Lưu</button>
+                 <div class="flex flex-col gap-1 shrink-0">
+                   <button id="btn-save-handoff-note" type="button"
+                     class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition shadow-xs">Lưu</button>
+                   ${hasHandoffNote ? `<button id="btn-clear-handoff-note" type="button" title="Đánh dấu đã xong & xóa ghi chú" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300 transition">✓ Xong</button>` : ''}
+                 </div>
+               </div>
+               <div class="mt-1.5 flex flex-wrap items-center gap-1">
+                 ${['🩸 Chờ KQ XN', '🌡️ TD sốt/Hct', '🔄 Đánh giá KS 48h', '🚪 Dự kiến RV mai', '📞 Trao đổi người nhà'].map((chip) => `<button type="button" data-handoff-chip="${escapeHtml(chip)}" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white border border-amber-200/80 text-amber-900 hover:bg-amber-100 transition">${escapeHtml(chip)}</button>`).join('')}
                </div>
              </div>`
           : '';
@@ -7789,12 +8124,29 @@
           `);
         }
         if (!isHandoffOpen) {
-          emptyQuickButtons.push(`
-            <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-amber-800 cursor-pointer select-none px-2 py-1 rounded-lg border border-dashed border-slate-200 hover:border-amber-300 hover:bg-amber-50/50 transition">
-              <input type="checkbox" id="toggle-handoff-note" class="sr-only">
-              <span>📌 Ghi chú bàn giao</span>
-            </label>
-          `);
+          if (hasHandoffNote) {
+            const shortNote = patient.handoffNote.trim().length > 52
+              ? `${patient.handoffNote.trim().slice(0, 52)}…`
+              : patient.handoffNote.trim();
+            emptyQuickButtons.push(`
+              <div class="inline-flex items-center max-w-full rounded-lg border border-amber-300 bg-amber-50 overflow-hidden shadow-2xs">
+                <button id="toggle-handoff-note" type="button" title="${escapeHtml(patient.handoffNote)}"
+                  class="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 px-2.5 py-1 transition min-w-0">
+                  <span class="shrink-0">📌</span>
+                  <span class="truncate max-w-[220px] sm:max-w-[360px]">${escapeHtml(shortNote)}</span>
+                </button>
+                <button id="btn-clear-handoff-note" type="button" title="Đã xử lý xong — xóa ghi chú"
+                  class="px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-emerald-100 hover:text-emerald-800 border-l border-amber-200/80 transition shrink-0">✓</button>
+              </div>
+            `);
+          } else {
+            emptyQuickButtons.push(`
+              <button id="toggle-handoff-note" type="button"
+                class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-amber-800 cursor-pointer select-none px-2 py-1 rounded-lg border border-dashed border-slate-200 hover:border-amber-300 hover:bg-amber-50/50 transition">
+                <span>📌 Ghi chú bàn giao</span>
+              </button>
+            `);
+          }
         }
         const allergyAndHandoffBlock = `
           ${allergyCardHtml}
@@ -7933,105 +8285,95 @@
 
         pane.innerHTML = `
           <div class="space-y-4 animate-fade-in">
-            <!-- Sticky Mobile Back Bar (always reachable while scrolling) -->
-            <div class="lg:hidden sticky ${IS_TEST_ENV ? 'top-[90px]' : 'top-[54px]'} z-20 -mx-3 px-3 py-2 bg-slate-50/95 backdrop-blur border-b border-slate-200/80 flex items-center justify-between gap-2 shadow-2xs">
-              <button id="btn-mobile-back" type="button"
-                class="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-white hover:bg-teal-50 border border-teal-200 px-3 py-1.5 rounded-lg shadow-2xs shrink-0">
-                <i data-lucide="arrow-left" class="w-4 h-4"></i>
-                <span>Quay lại</span>
-              </button>
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold shrink-0">${escapeHtml(patient.room || '—')}</span>
-                <span class="text-xs font-bold text-slate-800 truncate">${escapeHtml(maskName(patient.name))}</span>
+            <!-- 1A. Ultra-Compact Sticky Administrative & Quick-Action Bar (Desktop + Mobile) -->
+            <div class="sticky ${IS_TEST_ENV ? 'top-[90px]' : 'top-[52px]'} z-20 -mx-3 sm:mx-0 px-3 sm:px-4 py-2 bg-white/95 backdrop-blur border-y sm:border border-slate-200 sm:rounded-2xl shadow-xs flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <button id="btn-mobile-back" type="button" title="Quay lại danh sách"
+                  class="lg:hidden inline-flex items-center justify-center p-1.5 rounded-lg text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 shrink-0">
+                  <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                </button>
+                <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold shrink-0">${escapeHtml(patient.room || '—')}</span>
+                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">${escapeHtml(maskName(patient.name))}</h2>
+                <span class="hidden md:inline-flex items-center gap-1 text-[11px] text-slate-500 font-medium shrink-0">· ${patient.sex === 'F' ? 'Nữ' : 'Nam'}, ${escapeHtml(patient.age || '—')}${patient.weight ? ` · <strong class="text-slate-700">${patient.weight}kg</strong>` : ''}</span>
+                ${severityBadge}
+                ${patient.isDengue ? '<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 shrink-0">SXH</span>' : ''}
+                ${patient.isDemo ? '<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 shrink-0">Mẫu</span>' : ''}
+              </div>
+              <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+                <button id="btn-toggle-oncall" type="button" title="${patient.onCall ? 'Bỏ khỏi danh sách theo dõi tua trực' : 'Gắn cờ theo dõi bệnh nhân này trong tua trực'}"
+                  class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${patient.onCall ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-700'}">
+                  <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">${patient.onCall ? 'Đang trực' : 'TD trực'}</span>
+                </button>
+                <button id="btn-toggle-dengue-quick" type="button" title="${patient.isDengue ? 'Tắt chế độ SXH' : 'Bật chế độ SXH'}"
+                  class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition ${patient.isDengue ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                  <i data-lucide="flame" class="w-3.5 h-3.5"></i>
+                  <span class="hidden xl:inline">${patient.isDengue ? 'Tắt SXH' : 'SXH'}</span>
+                </button>
+                <button id="btn-open-ingest" type="button" title="Nạp diễn biến / XN từ HIS"
+                  class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-2xs transition">
+                  <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i>
+                  <span>Nạp</span>
+                </button>
+                <button id="btn-export-patient" type="button" title="Xuất hồ sơ (Copy ảnh / PNG / PDF)"
+                  class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 text-[11px] font-semibold transition">
+                  <i data-lucide="file-output" class="w-3.5 h-3.5"></i>
+                  <span class="hidden md:inline">Xuất</span>
+                </button>
+                <button id="btn-edit-patient" type="button" title="Sửa thông tin BN"
+                  class="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="btn-discharge-patient" type="button" title="Xuất viện / Xóa BN"
+                  class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 text-[11px] font-semibold transition">
+                  <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                  <span class="hidden xl:inline">Ra viện</span>
+                </button>
               </div>
             </div>
 
-            <!-- 1. Clinical Header Card -->
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                <div class="min-w-0">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <span class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-xs font-bold">${escapeHtml(patient.room)}</span>
-                    <h2 class="text-lg sm:text-xl font-bold text-slate-900">${escapeHtml(maskName(patient.name))}</h2>
-                    ${severityBadge}
-                    ${patient.isDengue ? '<span class="px-2 py-0.5 rounded-full text-xs font-bold bg-rose-100 text-rose-700">Chế độ SXH</span>' : ''}
-                    ${patient.isDemo ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500">Ca mẫu</span>' : ''}
-                  </div>
-                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600 mt-2">
-                    <span class="inline-flex items-center gap-1"><i data-lucide="baby" class="w-3.5 h-3.5 text-slate-400"></i> ${patient.sex === 'F' ? 'Nữ' : 'Nam'} • ${escapeHtml(patient.age || 'Chưa rõ tuổi')}</span>
-                    <span class="inline-flex items-center gap-1 font-semibold text-slate-800"><i data-lucide="scale" class="w-3.5 h-3.5 text-teal-600"></i> ${patient.weight ? `${patient.weight} kg` : '—'} ${patient.height ? `• ${patient.height} cm` : ''}</span>
-                    ${(() => {
-                      const ts = patient.lastIngestAt || null;
-                      if (!ts) {
-                        return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-200 text-[11px] font-medium" title="Chưa bấm Nạp cho bệnh nhân này"><i data-lucide="clock" class="w-3 h-3"></i> Chưa nạp</span>`;
-                      }
-                      const diffMs = Math.max(0, Date.now() - ts);
-                      const diffMin = Math.floor(diffMs / 60000);
-                      const diffHr = Math.floor(diffMs / 3600000);
-                      const diffDay = Math.floor(diffHr / 24);
-                      const rel = diffMin < 2 ? 'vừa xong' : diffMin < 60 ? `${diffMin} phút trước` : diffHr < 24 ? `${diffHr} giờ trước` : `${diffDay} ngày trước`;
-                      const dtStr = formatRealLocalDateTime(ts);
-                      const cls = diffHr >= 24 ? 'bg-rose-50 text-rose-700 border-rose-200' : diffHr >= 12 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200';
-                      const byTxt = patient.lastIngestBy ? ` • ${escapeHtml(patient.lastIngestBy)}` : '';
-                      return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${cls}" title="Thời điểm bấm Nạp mới nhất"><i data-lucide="clock" class="w-3 h-3"></i> Nạp: ${dtStr} (${rel})${byTxt}</span>`;
-                    })()}
-                    ${patient.updatedBy ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium"><i data-lucide="user-check" class="w-3 h-3 text-teal-600"></i> ${escapeHtml(patient.updatedBy)}${patient.updatedAt ? ` • ${new Date(patient.updatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}</span>` : ''}
-                  </div>
-                  <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-2">
-                    <p class="text-sm font-semibold text-slate-800">
-                      <span class="text-slate-400 font-normal">Chẩn đoán:</span> ${escapeHtml(patient.diagnosis || 'Chưa nhập chẩn đoán')}
-                    </p>
-                    ${(patient.diagnosisHistory && patient.diagnosisHistory.length > 1) ? `
-                      <button id="btn-toggle-diag-history" type="button"
-                        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-800 border border-slate-200 transition">
-                        <span>Lịch sử CĐ (${patient.diagnosisHistory.length} mốc) ${(state.diagHistoryOpenMap && state.diagHistoryOpenMap[patient.id]) ? '▲' : '▾'}</span>
-                      </button>
-                    ` : ''}
-                  </div>
-                  ${(patient.diagnosisHistory && patient.diagnosisHistory.length > 1 && state.diagHistoryOpenMap && state.diagHistoryOpenMap[patient.id]) ? `
-                    <div class="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1">
-                      <span class="font-semibold text-slate-500">Đổi chẩn đoán:</span>
-                      ${patient.diagnosisHistory.map((dh, idx) => `
-                        ${idx > 0 ? '<span class="text-teal-500 font-bold">→</span>' : ''}
-                        <span class="${idx === patient.diagnosisHistory.length - 1 ? 'font-bold text-teal-800' : ''}">${escapeHtml(dh.dateLabel.slice(0, 5))}: ${escapeHtml(dh.full)}</span>
-                      `).join('')}
-                    </div>
-                  ` : ''}
-                </div>
-
-                <!-- Primary Action Buttons -->
-                <div class="flex flex-wrap items-center gap-2 shrink-0">
-                  <button id="btn-toggle-oncall" type="button" title="${patient.onCall ? 'Bỏ khỏi danh sách theo dõi tua trực' : 'Gắn cờ theo dõi bệnh nhân này trong tua trực'}"
-                    class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border transition ${patient.onCall ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700 shadow-xs' : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200'}">
-                    <i data-lucide="moon" class="w-4 h-4"></i>
-                    <span>${patient.onCall ? 'Đang trực' : 'TD trực'}</span>
-                  </button>
-                  <button id="btn-toggle-dengue-quick" type="button"
-                    class="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl text-xs font-semibold border transition ${patient.isDengue ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-                    <i data-lucide="flame" class="w-4 h-4"></i>
-                    <span>${patient.isDengue ? 'Tắt SXH' : 'Bật SXH'}</span>
-                  </button>
-                  <button id="btn-open-ingest" type="button"
-                    class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold bg-teal-600 text-white hover:bg-teal-700 shadow-sm transition">
-                    <i data-lucide="file-plus-2" class="w-4 h-4"></i>
-                    <span>Nạp</span>
-                  </button>
-
-                  <button id="btn-export-patient" type="button" title="Xuất hồ sơ tóm tắt ra PDF hoặc Ảnh PNG"
-                    class="inline-flex items-center gap-1 px-2.5 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 hover:border-teal-200 text-xs font-semibold transition">
-                    <i data-lucide="file-output" class="w-4 h-4"></i>
-                    <span class="hidden sm:inline">Xuất</span>
-                  </button>
-                  <button id="btn-edit-patient" type="button" title="Sửa thông tin BN"
-                    class="p-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">
-                    <i data-lucide="pencil" class="w-4 h-4"></i>
-                  </button>
-                  <button id="btn-discharge-patient" type="button" title="Xuất viện / Xóa BN"
-                    class="p-2.5 rounded-xl border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 transition">
-                    <i data-lucide="log-out" class="w-4 h-4"></i>
-                  </button>
-                </div>
+            <!-- 1B. Scrollable Clinical Context Card (Diagnosis, Metrics, History, Handoff) -->
+            <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3 sm:px-5 sm:py-3.5 shadow-sm">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
+                <span class="inline-flex items-center gap-1"><i data-lucide="baby" class="w-3.5 h-3.5 text-slate-400"></i> ${patient.sex === 'F' ? 'Nữ' : 'Nam'} • ${escapeHtml(patient.age || 'Chưa rõ tuổi')}</span>
+                <span class="inline-flex items-center gap-1 font-semibold text-slate-800"><i data-lucide="scale" class="w-3.5 h-3.5 text-teal-600"></i> ${patient.weight ? `${patient.weight} kg` : '—'} ${patient.height ? `• ${patient.height} cm` : ''}</span>
+                ${(() => {
+                  const ts = patient.lastIngestAt || null;
+                  if (!ts) {
+                    return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border bg-slate-100 text-slate-500 border-slate-200 text-[11px] font-medium" title="Chưa bấm Nạp cho bệnh nhân này"><i data-lucide="clock" class="w-3 h-3"></i> Chưa nạp</span>`;
+                  }
+                  const diffMs = Math.max(0, Date.now() - ts);
+                  const diffMin = Math.floor(diffMs / 60000);
+                  const diffHr = Math.floor(diffMs / 3600000);
+                  const diffDay = Math.floor(diffHr / 24);
+                  const rel = diffMin < 2 ? 'vừa xong' : diffMin < 60 ? `${diffMin} phút trước` : diffHr < 24 ? `${diffHr} giờ trước` : `${diffDay} ngày trước`;
+                  const dtStr = formatRealLocalDateTime(ts);
+                  const cls = diffHr >= 24 ? 'bg-rose-50 text-rose-700 border-rose-200' : diffHr >= 12 ? 'bg-amber-50 text-amber-800 border-amber-200' : 'bg-emerald-50 text-emerald-800 border-emerald-200';
+                  const byTxt = patient.lastIngestBy ? ` • ${escapeHtml(patient.lastIngestBy)}` : '';
+                  return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold ${cls}" title="Thời điểm bấm Nạp mới nhất"><i data-lucide="clock" class="w-3 h-3"></i> Nạp: ${dtStr} (${rel})${byTxt}</span>`;
+                })()}
+                ${patient.updatedBy ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[11px] font-medium"><i data-lucide="user-check" class="w-3 h-3 text-teal-600"></i> ${escapeHtml(patient.updatedBy)}${patient.updatedAt ? ` • ${new Date(patient.updatedAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : ''}</span>` : ''}
               </div>
+              <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1 mt-2">
+                <p class="text-sm font-semibold text-slate-800">
+                  <span class="text-slate-400 font-normal">Chẩn đoán:</span> ${escapeHtml(patient.diagnosis || 'Chưa nhập chẩn đoán')}
+                </p>
+                ${(patient.diagnosisHistory && patient.diagnosisHistory.length > 1) ? `
+                  <button id="btn-toggle-diag-history" type="button"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 hover:bg-teal-50 text-slate-600 hover:text-teal-800 border border-slate-200 transition">
+                    <span>Lịch sử CĐ (${patient.diagnosisHistory.length} mốc) ${(state.diagHistoryOpenMap && state.diagHistoryOpenMap[patient.id]) ? '▲' : '▾'}</span>
+                  </button>
+                ` : ''}
+              </div>
+              ${(patient.diagnosisHistory && patient.diagnosisHistory.length > 1 && state.diagHistoryOpenMap && state.diagHistoryOpenMap[patient.id]) ? `
+                <div class="mt-1.5 flex flex-wrap items-center gap-1 text-[11px] text-slate-600 bg-slate-50 border border-slate-200/80 rounded-lg px-2.5 py-1">
+                  <span class="font-semibold text-slate-500">Đổi chẩn đoán:</span>
+                  ${patient.diagnosisHistory.map((dh, idx) => `
+                    ${idx > 0 ? '<span class="text-teal-500 font-bold">→</span>' : ''}
+                    <span class="${idx === patient.diagnosisHistory.length - 1 ? 'font-bold text-teal-800' : ''}">${escapeHtml(dh.dateLabel.slice(0, 5))}: ${escapeHtml(dh.full)}</span>
+                  `).join('')}
+                </div>
+              ` : ''}
               ${allergyAndHandoffBlock}
             </div>
 
@@ -10546,6 +10888,35 @@
           return;
         }
 
+        const handoffChipBtn = e.target.closest('[data-handoff-chip]');
+        if (handoffChipBtn) {
+          const ta = document.getElementById('input-handoff-note');
+          if (ta) {
+            const chipTxt = handoffChipBtn.getAttribute('data-handoff-chip') || '';
+            const cur = ta.value.trim();
+            ta.value = cur ? `${cur} • ${chipTxt}` : chipTxt;
+            ta.focus();
+          }
+          return;
+        }
+
+        if (e.target.closest('#btn-clear-handoff-note')) {
+          patient.handoffNote = '';
+          patient.handoffBy = (syncConfig.doctorName || '').trim();
+          patient.handoffAt = null;
+          if (state.handoffOpenMap) delete state.handoffOpenMap[patient.id];
+          saveState(false, patient.id);
+          if (!IS_TEST_ENV && syncConfig.url && syncConfig.accessKey) {
+            clearTimeout(autoSyncTimer);
+            pushToCloud(true);
+          }
+          renderPatientList();
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          showToast('Đã đánh dấu xong & xóa ghi chú bàn giao', 'info');
+          return;
+        }
+
         if (e.target.closest('#btn-save-handoff-note')) {
           const ta = document.getElementById('input-handoff-note');
           if (ta) {
@@ -10553,12 +10924,18 @@
             patient.handoffNote = val;
             patient.handoffBy = (syncConfig.doctorName || '').trim();
             patient.handoffAt = val ? Date.now() : null;
-            if (!val && state.handoffOpenMap) delete state.handoffOpenMap[patient.id];
+            // Collapse into 1 compact button after saving
+            if (state.handoffOpenMap) delete state.handoffOpenMap[patient.id];
             saveState(false, patient.id);
+            // Push immediately to Cloud so PC <-> phone stay in sync without waiting 1s debounce
+            if (!IS_TEST_ENV && syncConfig.url && syncConfig.accessKey) {
+              clearTimeout(autoSyncTimer);
+              pushToCloud(true);
+            }
             renderPatientList();
             renderPatientDetail();
             if (window.lucide) window.lucide.createIcons();
-            showToast(val ? 'Đã lưu ghi chú bàn giao nhanh!' : 'Đã xóa ghi chú bàn giao', val ? 'success' : 'info');
+            showToast(val ? 'Đã lưu & đồng bộ ghi chú bàn giao!' : 'Đã xóa ghi chú bàn giao', val ? 'success' : 'info');
           }
           return;
         }
@@ -12233,22 +12610,141 @@
       // ======================== EXPORT PATIENT (PDF / PNG) ========================
       let currentExportPatientId = null;
 
+      const EXPORT_PREFS_KEY = 'di_buong_pro_export_prefs_v1';
+      let exportChartCache = { patientId: null, tempUrl: null, dengueUrl: null };
+
+      function getDefaultExportPrefs() {
+        return {
+          anthro: true,
+          dengue: true,
+          tempChart: true,
+          vitals: false,
+          vitalsScope: '48h',
+          labs: true,
+          labsScope: '5d',
+          imaging: true,
+          timeline: true,
+          timelineScope: 'all',
+          todos: false
+        };
+      }
+
+      function loadExportPrefs() {
+        const def = getDefaultExportPrefs();
+        try {
+          const raw = localStorage.getItem(EXPORT_PREFS_KEY);
+          if (!raw) return def;
+          const parsed = JSON.parse(raw);
+          return { ...def, ...(parsed && typeof parsed === 'object' ? parsed : {}) };
+        } catch {
+          return def;
+        }
+      }
+
+      function saveExportPrefs(prefs) {
+        try {
+          localStorage.setItem(EXPORT_PREFS_KEY, JSON.stringify(prefs));
+        } catch {}
+      }
+
+      function readExportPrefsFromUI() {
+        return {
+          anthro: Boolean(document.getElementById('chk-exp-anthro')?.checked),
+          dengue: Boolean(document.getElementById('chk-exp-dengue')?.checked),
+          tempChart: Boolean(document.getElementById('chk-exp-temp')?.checked),
+          vitals: Boolean(document.getElementById('chk-exp-vitals')?.checked),
+          vitalsScope: document.getElementById('sel-exp-vitals-scope')?.value === 'all' ? 'all' : '48h',
+          labs: Boolean(document.getElementById('chk-exp-labs')?.checked),
+          labsScope: document.getElementById('sel-exp-labs-scope')?.value === 'all' ? 'all' : '5d',
+          imaging: Boolean(document.getElementById('chk-exp-imaging')?.checked),
+          timeline: Boolean(document.getElementById('chk-exp-timeline')?.checked),
+          timelineScope: document.getElementById('sel-exp-timeline-scope')?.value === '3d' ? '3d' : 'all',
+          todos: Boolean(document.getElementById('chk-exp-todos')?.checked)
+        };
+      }
+
+      function applyExportPrefsToUI(prefs) {
+        const setChk = (id, val) => { const el = document.getElementById(id); if (el) el.checked = Boolean(val); };
+        const setSel = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+        setChk('chk-exp-anthro', prefs.anthro);
+        setChk('chk-exp-dengue', prefs.dengue);
+        setChk('chk-exp-temp', prefs.tempChart);
+        setChk('chk-exp-vitals', prefs.vitals);
+        setSel('sel-exp-vitals-scope', prefs.vitalsScope || '48h');
+        setChk('chk-exp-labs', prefs.labs);
+        setSel('sel-exp-labs-scope', prefs.labsScope || '5d');
+        setChk('chk-exp-imaging', prefs.imaging);
+        setChk('chk-exp-timeline', prefs.timeline);
+        setSel('sel-exp-timeline-scope', prefs.timelineScope || 'all');
+        setChk('chk-exp-todos', prefs.todos);
+      }
+
+      function getExportVitalMs(v) {
+        if (!v) return NaN;
+        if (typeof v.ts === 'number' && !Number.isNaN(v.ts)) return v.ts;
+        return vitalEntryToMs(v.dateKey || v.date, v.time);
+      }
+
+      function getExportDayKey(d) {
+        if (!d) return '';
+        return String(d.dateKey || d.date || '');
+      }
+
+      function getExportDayLabel(d) {
+        if (!d) return '—';
+        if (d.dateLabel) return String(d.dateLabel);
+        const k = getExportDayKey(d);
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k)) return k.split('-').reverse().join('/');
+        return k || '—';
+      }
+
+      function getExportDayMeds(d) {
+        if (!d) return [];
+        const out = [];
+        const seen = new Set();
+        const pushMed = (item) => {
+          if (!item) return;
+          let txt = '';
+          if (typeof item === 'string') {
+            txt = item.trim();
+          } else if (typeof item === 'object') {
+            const name = String(item.name || '').trim();
+            const detail = String(item.detail || '').trim();
+            txt = detail || name;
+          }
+          if (!txt) return;
+          const norm = txt.toLowerCase().replace(/\s+/g, ' ');
+          if (!seen.has(norm)) {
+            seen.add(norm);
+            out.push(txt);
+          }
+        };
+        (d.inpatientMeds || []).forEach(pushMed);
+        (d.antibiotics || []).forEach(pushMed);
+        (d.supportMeds || []).forEach(pushMed);
+        (d.medications || []).forEach(pushMed);
+        return out;
+      }
+
       function captureTempChartDataUrl(patient) {
         if (!patient || !Array.isArray(patient.vitalsLog) || patient.vitalsLog.length === 0) return null;
         const existingCanvas = document.getElementById('temp-abx-chart');
-        if (existingCanvas && existingCanvas.width > 0 && existingCanvas.height > 0 && tempAbxChartInstance) {
+        if (existingCanvas && existingCanvas.width > 0 && existingCanvas.height > 0 && activeTempChart && state.selectedId === patient.id) {
           try { return existingCanvas.toDataURL('image/png'); } catch {}
         }
         try {
           if (typeof Chart === 'undefined') return null;
-          const vitals = patient.vitalsLog.filter((v) => v && typeof v.temp === 'number' && !Number.isNaN(v.temp)).sort((a, b) => a.ts - b.ts);
+          const vitals = patient.vitalsLog
+            .map((v) => ({ v, ms: getExportVitalMs(v) }))
+            .filter((x) => x.v && typeof x.v.temp === 'number' && !Number.isNaN(x.v.temp) && !Number.isNaN(x.ms))
+            .sort((a, b) => a.ms - b.ms);
           if (!vitals.length) return null;
           const off = document.createElement('canvas');
           off.width = 680;
           off.height = 240;
           const ctx = off.getContext('2d');
-          const t0 = vitals[0].ts;
-          const pts = vitals.map((v) => ({ x: (v.ts - t0) / 3600000, y: v.temp }));
+          const t0 = vitals[0].ms;
+          const pts = vitals.map((x) => ({ x: (x.ms - t0) / 3600000, y: x.v.temp }));
           const maxX = Math.max(6, ...pts.map((p) => p.x));
           const tmpChart = new Chart(ctx, {
             type: 'line',
@@ -12271,24 +12767,86 @@
                   borderDash: [5, 5],
                   borderWidth: 1.5,
                   pointRadius: 0
-                },
-                {
-                  label: 'Sốt cao (38.5°C)',
-                  data: [{ x: 0, y: 38.5 }, { x: maxX, y: 38.5 }],
-                  borderColor: '#ef4444',
-                  borderDash: [5, 5],
-                  borderWidth: 1.5,
-                  pointRadius: 0
                 }
               ]
             },
             options: {
-              animation: false,
               responsive: false,
-              plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } } },
+              animation: false,
+              plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
               scales: {
-                x: { type: 'linear', title: { display: true, text: 'Giờ từ cữ đo đầu tiên', font: { size: 10 } } },
-                y: { min: 36, max: Math.max(40, ...pts.map((p) => p.y + 0.5)), title: { display: true, text: '°C', font: { size: 10 } } }
+                x: { type: 'linear', title: { display: true, text: 'Giờ theo dõi', font: { size: 11 } } },
+                y: { min: 35.5, max: 41, title: { display: true, text: '°C', font: { size: 11 } } }
+              }
+            }
+          });
+          const dataUrl = off.toDataURL('image/png');
+          tmpChart.destroy();
+          return dataUrl;
+        } catch {
+          return null;
+        }
+      }
+
+      function captureDengueChartDataUrl(patient) {
+        if (!patient || !patient.isDengue) return null;
+        const existingCanvas = document.getElementById('dengue-hct-plt-chart');
+        if (existingCanvas && existingCanvas.width > 0 && existingCanvas.height > 0 && activeDengueChart && state.selectedId === patient.id) {
+          try { return existingCanvas.toDataURL('image/png'); } catch {}
+        }
+        try {
+          if (typeof Chart === 'undefined') return null;
+          const days = (patient.days || []).slice().sort((a, b) => getExportDayKey(a).localeCompare(getExportDayKey(b)));
+          const points = days.filter((d) => d.labs && (d.labs.hct !== undefined && d.labs.hct !== null && d.labs.hct !== '' || d.labs.plt !== undefined && d.labs.plt !== null && d.labs.plt !== ''));
+          if (points.length === 0) return null;
+          const labels = points.map((d) => {
+            const dk = getExportDayKey(d);
+            const dl = getExportDayLabel(d).slice(0, 5);
+            const n = patient.feverOnset && dk ? computeIllnessDayForDateKey(patient.feverOnset, dk) : null;
+            return n ? `N${n} (${dl})` : dl;
+          });
+          const hctData = points.map((d) => (d.labs.hct !== undefined && d.labs.hct !== null && d.labs.hct !== '' ? Number(d.labs.hct) : null));
+          const pltData = points.map((d) => (d.labs.plt !== undefined && d.labs.plt !== null && d.labs.plt !== '' ? Number(d.labs.plt) : null));
+          const off = document.createElement('canvas');
+          off.width = 680;
+          off.height = 230;
+          const ctx = off.getContext('2d');
+          const tmpChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [
+                {
+                  label: 'Hct (%)',
+                  data: hctData,
+                  borderColor: '#e11d48',
+                  backgroundColor: 'rgba(225, 29, 72, 0.12)',
+                  yAxisID: 'yHct',
+                  tension: 0.3,
+                  borderWidth: 2.5,
+                  pointRadius: 4,
+                  spanGaps: true
+                },
+                {
+                  label: 'PLT (G/L)',
+                  data: pltData,
+                  borderColor: '#0284c7',
+                  backgroundColor: 'rgba(2, 132, 199, 0.12)',
+                  yAxisID: 'yPlt',
+                  tension: 0.3,
+                  borderWidth: 2.5,
+                  pointRadius: 4,
+                  spanGaps: true
+                }
+              ]
+            },
+            options: {
+              responsive: false,
+              animation: false,
+              plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+              scales: {
+                yHct: { type: 'linear', position: 'left', title: { display: true, text: 'Hct (%)', color: '#e11d48', font: { size: 11 } } },
+                yPlt: { type: 'linear', position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'PLT (G/L)', color: '#0284c7', font: { size: 11 } } }
               }
             }
           });
@@ -12306,119 +12864,317 @@
         return parts.map((w) => w[0].toUpperCase() + '.').join(' ');
       }
 
-      function buildPatientExportHtml(patient, hideIdentity) {
+      function formatExportDob(dobStr, hideIdentity) {
+        const raw = String(dobStr || '').trim();
+        if (!raw) return '—';
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+          const [y, m, d] = raw.split('-');
+          return hideIdentity ? `••/${m}/${y}` : `${d}/${m}/${y}`;
+        }
+        return hideIdentity ? '••/••/••••' : raw;
+      }
+
+      function buildPatientExportHtml(patient, hideIdentity, opts) {
+        const cfg = { ...getDefaultExportPrefs(), ...(opts || {}) };
         const displayName = hideIdentity ? abbreviatePatientName(patient.name) : String(patient.name || '').toUpperCase();
         const displaySba = hideIdentity ? (patient.sba ? '••• (đã ẩn)' : '—') : (patient.sba || '—');
+        const displayDob = formatExportDob(patient.dob, hideIdentity);
         const nowStr = new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
         const fStatus = computeFeverFreeStatus(patient.vitalsLog);
+        const feverLabel = fStatus ? (fStatus.label || fStatus.text || '') : '';
+        const feverTimeline = patient.isDengue ? computeFeverTimeline(patient.feverOnset, patient.feverOnsetPeriod, patient.feverOnsetExactTime) : null;
 
+        // Active antibiotics strip (always shown right under Diagnosis if any active antibiotics exist)
+        const abxStats = computeAntibioticStats(patient) || [];
+        const activeAbx = abxStats.filter((a) => a.isActive);
+        const activeAbxHtml = activeAbx.length > 0 ? `
+          <div class="text-xs flex flex-wrap items-center gap-1.5 pt-0.5">
+            <span class="font-semibold text-emerald-700">💊 Kháng sinh / Corticoid đang dùng:</span>
+            ${activeAbx.map((a) => `<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-900 font-bold text-[11px]">${escapeHtml(a.name)} (N${a.dayCount})</span>`).join('')}
+          </div>` : '';
+
+        // 1. Anthropometrics
         let anthroHtml = '';
-        if (patient.isDengue) {
-          const da = computeDengueAnthropometrics(patient);
-          const selFluid = getSelectedFluidWeight(patient);
-          const pl11 = lookupPhuLuc11Weight(patient, patient.sex, parseFloat(patient.height) || 0, parseFloat(patient.weight) || 0);
-          if (da) {
-            anthroHtml = `
-              <div class="p-3 rounded-lg border border-rose-200 bg-rose-50/40 text-xs print-avoid-break space-y-1.5">
-                <div class="font-bold text-rose-900">Đánh giá BMI &amp; Cân nặng hiệu chỉnh SXH (QĐ 3848/QĐ-BYT &amp; WHO)</div>
-                <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
-                  <div>BMI: <strong>${da.bmi.toFixed(1)} kg/m²</strong> (Z: ${da.zScore >= 0 ? '+' : ''}${da.zScore.toFixed(2)} · P${da.percentile.toFixed(1)})</div>
-                  <div>Phân loại: <strong>${escapeHtml(da.category)}</strong></div>
-                  <div>CN lý tưởng (P50): <strong>${da.weightP50.toFixed(1)} kg</strong>${pl11 ? ` · ${pl11.isAdult ? 'IBW' : 'PL11'}: <strong>${pl11.weight.toFixed(1)} kg</strong>` : ''}${pl11 && pl11.abw ? ` · ABW: <strong>${pl11.abw.toFixed(1)} kg</strong>` : ''}</div>
-                </div>
-                <div class="text-[11px] pt-1 border-t border-rose-200/70">
-                  <span class="font-semibold text-rose-900">⚖️ Cân nặng tính dịch đang áp dụng:</span> <strong>${escapeHtml(selFluid.label)}</strong> <span class="text-slate-500">(${selFluid.isManual ? 'Chọn tay' : 'Tự động'})</span>
-                </div>
-                ${da.isFlagged ? `<div class="p-2 rounded-md bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-950">⚠️ Chỉ số nhân trắc bất thường (BMI/tuổi ngoài [-5, +5] SD) — kiểm tra lại Tuổi / Cân nặng / Chiều cao.</div>` : ''}
-              </div>`;
+        if (cfg.anthro) {
+          if (patient.isDengue) {
+            const da = computeDengueAnthropometrics(patient);
+            const selFluid = getSelectedFluidWeight(patient);
+            const pl11 = lookupPhuLuc11Weight(patient, patient.sex, parseFloat(patient.height) || 0, parseFloat(patient.weight) || 0);
+            if (da) {
+              anthroHtml = `
+                <div class="p-3 rounded-lg border border-rose-200 bg-rose-50/40 text-xs print-avoid-break space-y-1.5">
+                  <div class="font-bold text-rose-900">Đánh giá BMI &amp; Cân nặng hiệu chỉnh SXH (QĐ 3848/QĐ-BYT &amp; WHO)</div>
+                  <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[11px]">
+                    <div>BMI: <strong>${da.bmi.toFixed(1)} kg/m²</strong> (Z: ${da.zScore >= 0 ? '+' : ''}${da.zScore.toFixed(2)} · P${da.percentile.toFixed(1)})</div>
+                    <div>Phân loại: <strong>${escapeHtml(da.category)}</strong></div>
+                    <div>CN lý tưởng (P50): <strong>${da.weightP50.toFixed(1)} kg</strong>${pl11 ? ` · ${pl11.isAdult ? 'IBW' : 'PL11'}: <strong>${pl11.weight.toFixed(1)} kg</strong>` : ''}${pl11 && pl11.abw ? ` · ABW: <strong>${pl11.abw.toFixed(1)} kg</strong>` : ''}</div>
+                  </div>
+                  <div class="text-[11px] pt-1 border-t border-rose-200/70">
+                    <span class="font-semibold text-rose-900">⚖️ Cân nặng tính dịch đang áp dụng:</span> <strong>${escapeHtml(selFluid.label)}</strong> <span class="text-slate-500">(${selFluid.isManual ? 'Chọn tay' : 'Tự động'})</span>
+                  </div>
+                  ${da.isFlagged ? `<div class="p-2 rounded-md bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-950">⚠️ Chỉ số nhân trắc bất thường (BMI/tuổi ngoài [-5, +5] SD) — kiểm tra lại Tuổi / Cân nặng / Chiều cao.</div>` : ''}
+                </div>`;
+            }
+          } else {
+            const gw = computeGeneralWHOAnthropometrics(patient);
+            if (gw && (gw.wfa || gw.hfa || gw.wfh)) {
+              const fmtInd = (obj) => {
+                if (!obj) return '—';
+                if (obj.notApplicable) return obj.note;
+                const pct = Math.min(99.9, Math.max(0.1, normalCDF(obj.z) * 100));
+                return `Z: ${obj.z >= 0 ? '+' : ''}${obj.z.toFixed(2)} · P${pct.toFixed(1)} (${obj.label})`;
+              };
+              anthroHtml = `
+                <div class="p-3 rounded-lg border border-teal-200 bg-teal-50/40 text-xs print-avoid-break space-y-1.5">
+                  <div class="font-bold text-teal-900">Đánh giá Dinh dưỡng Nhi khoa (WHO 2006 / 2007)</div>
+                  <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+                    <div><strong>CN/tuổi:</strong> ${escapeHtml(fmtInd(gw.wfa))}</div>
+                    <div><strong>CC/tuổi:</strong> ${escapeHtml(fmtInd(gw.hfa))}</div>
+                    <div><strong>${gw.wfh ? escapeHtml(gw.wfh.mode) : 'CN/CC'}:</strong> ${escapeHtml(fmtInd(gw.wfh))}</div>
+                  </div>
+                  ${gw.flags && gw.flags.length > 0 ? `<div class="p-2 rounded-md bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-950">⚠️ Chỉ số nhân trắc bất thường (${escapeHtml(gw.flags.join(', '))}) — kiểm tra lại Tuổi / Cân nặng / Chiều cao.</div>` : ''}
+                </div>`;
+            }
           }
-        } else {
-          const gw = computeGeneralWHOAnthropometrics(patient);
-          if (gw && (gw.wfa || gw.hfa || gw.wfh)) {
-            const fmtInd = (obj) => {
-              if (!obj) return '—';
-              if (obj.notApplicable) return obj.note;
-              const pct = Math.min(99.9, Math.max(0.1, normalCDF(obj.z) * 100));
-              return `Z: ${obj.z >= 0 ? '+' : ''}${obj.z.toFixed(2)} · P${pct.toFixed(1)} (${obj.label})`;
-            };
-            anthroHtml = `
-              <div class="p-3 rounded-lg border border-teal-200 bg-teal-50/40 text-xs print-avoid-break space-y-1.5">
-                <div class="font-bold text-teal-900">Đánh giá Dinh dưỡng Nhi khoa (WHO 2006 / 2007)</div>
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-                  <div><strong>CN/tuổi:</strong> ${escapeHtml(fmtInd(gw.wfa))}</div>
-                  <div><strong>CC/tuổi:</strong> ${escapeHtml(fmtInd(gw.hfa))}</div>
-                  <div><strong>${gw.wfh ? escapeHtml(gw.wfh.mode) : 'CN/CC'}:</strong> ${escapeHtml(fmtInd(gw.wfh))}</div>
-                </div>
-                ${gw.flags && gw.flags.length > 0 ? `<div class="p-2 rounded-md bg-amber-50 border border-amber-300 text-[11px] font-semibold text-amber-950">⚠️ Chỉ số nhân trắc bất thường (${escapeHtml(gw.flags.join(', '))}) — kiểm tra lại Tuổi / Cân nặng / Chiều cao.</div>` : ''}
+        }
+
+        // 2. Dengue Module (QĐ 3848) + Hct-PLT Chart
+        let dengueHtml = '';
+        if (cfg.dengue && patient.isDengue) {
+          const selFluid = getSelectedFluidWeight(patient);
+          const fw = selFluid.weight || 0;
+          const activeWarnIds = new Set(patient.warningSigns || []);
+          const { detected: autoWarnIds } = getAutoDetectedWarningIds(patient);
+          const allWarnIds = new Set([...activeWarnIds, ...autoWarnIds]);
+          const warnLabels = DENGUE_WARNING_SIGNS.filter((w) => allWarnIds.has(w.id)).map((w) => w.label.replace(/^\d+\.\s*/, ''));
+          const baseHct = parseFloat(patient.baselineHct);
+          const hct20 = !Number.isNaN(baseHct) && baseHct > 0 ? (baseHct * 1.2).toFixed(1) : null;
+          const dv = patient.dengueVitals || {};
+          const totalFluidMl = parseFloat(dv.totalFluidMl);
+          const totalFluidMlKg = (!Number.isNaN(totalFluidMl) && totalFluidMl > 0 && fw > 0) ? (totalFluidMl / fw) : null;
+          const urineMlH = parseFloat(dv.urineMlH);
+          const urineMlKgH = (!Number.isNaN(urineMlH) && urineMlH > 0 && fw > 0) ? (urineMlH / fw) : null;
+          const pocusEval = evaluatePOCUS(patient.pocus || {});
+          const hasPocusData = pocusEval && Array.isArray(pocusEval.findings) && pocusEval.findings.length > 0;
+          const hs = fw > 0 ? computeHollidaySegar(fw) : null;
+          const dengueChartUrl = (exportChartCache.patientId === patient.id) ? exportChartCache.dengueUrl : captureDengueChartDataUrl(patient);
+
+          dengueHtml = `
+            <div class="p-3 rounded-lg border border-rose-200 bg-white space-y-2 text-[11px] print-avoid-break">
+              <div class="font-bold text-xs text-rose-800 border-b border-rose-100 pb-1 flex flex-wrap items-center justify-between gap-1">
+                <span>🦟 Theo dõi Sốt xuất huyết Dengue (QĐ 3848/QĐ-BYT)</span>
+                ${feverTimeline ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-bold text-[10px]">Ngày bệnh N${feverTimeline.dayNum}${feverTimeline.phase ? ` · ${escapeHtml(feverTimeline.phase)}` : ''}</span>` : ''}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <div><span class="font-semibold text-slate-600">Hct nền:</span> ${!Number.isNaN(baseHct) && baseHct > 0 ? `<strong>${baseHct.toFixed(1)}%</strong> (Ngưỡng +20%: <strong>${hct20}%</strong>)` : 'Chưa nhập'}</div>
+                ${hs ? `<div><span class="font-semibold text-slate-600">Nhu cầu dịch uống/duy trì:</span> <strong>${Math.round(hs.dailyMl)} ml/ngày</strong> (${hs.hourlyMl.toFixed(1)} ml/h)</div>` : ''}
+              </div>
+              <div>
+                <span class="font-semibold text-slate-600">Dấu hiệu cảnh báo:</span>
+                ${warnLabels.length > 0 ? `<span class="font-bold text-rose-700">${warnLabels.map((x) => escapeHtml(x)).join(' · ')}</span>` : '<span class="text-emerald-700 font-semibold">Chưa ghi nhận dấu hiệu cảnh báo</span>'}
+              </div>
+              ${(totalFluidMlKg !== null || urineMlKgH !== null || hasPocusData) ? `
+                <div class="pt-1.5 border-t border-rose-100 space-y-1">
+                  ${(totalFluidMlKg !== null || urineMlKgH !== null) ? `
+                    <div class="flex flex-wrap gap-3">
+                      ${totalFluidMlKg !== null ? `<span><span class="font-semibold text-slate-600">Tổng dịch đã truyền:</span> <strong class="${totalFluidMlKg > 60 ? 'text-rose-700' : 'text-slate-900'}">${Math.round(totalFluidMl)} ml (${totalFluidMlKg.toFixed(1)} ml/kg)</strong></span>` : ''}
+                      ${urineMlKgH !== null ? `<span><span class="font-semibold text-slate-600">Nước tiểu:</span> <strong class="${urineMlKgH < 0.5 ? 'text-rose-700' : 'text-emerald-700'}">${urineMlH} ml/h (${urineMlKgH.toFixed(2)} ml/kg/h)</strong></span>` : ''}
+                    </div>` : ''}
+                  ${hasPocusData ? `<div><span class="font-semibold text-slate-600">POCUS:</span> <strong>${escapeHtml(pocusEval.volumeStatus || '')}</strong> — ${pocusEval.findings.map((f) => escapeHtml(f)).join(' · ')}</div>` : ''}
+                </div>` : ''}
+              ${dengueChartUrl ? `
+                <div class="pt-1.5">
+                  <div class="text-[10px] font-bold uppercase text-slate-500 mb-1">Biểu đồ diễn tiến Hct (%) &amp; Tiểu cầu (PLT)</div>
+                  <img src="${dengueChartUrl}" alt="Biểu đồ Hct PLT" class="w-full max-h-52 object-contain border border-slate-200 rounded-lg bg-white p-1">
+                </div>` : ''}
+            </div>`;
+        }
+
+        // 3. Temperature Chart
+        let chartHtml = '';
+        if (cfg.tempChart) {
+          const chartUrl = (exportChartCache.patientId === patient.id) ? exportChartCache.tempUrl : captureTempChartDataUrl(patient);
+          if (chartUrl) {
+            chartHtml = `
+              <div class="space-y-1.5 print-avoid-break">
+                <div class="text-xs font-bold uppercase tracking-wide text-slate-700 border-b border-slate-200 pb-1">Biểu đồ Nhiệt độ${feverLabel ? ` (${escapeHtml(feverLabel)})` : ''}</div>
+                <img src="${chartUrl}" alt="Biểu đồ nhiệt độ" class="w-full max-h-56 object-contain border border-slate-200 rounded-lg bg-white p-1">
               </div>`;
           }
         }
 
-        const daysSorted = [...(patient.days || [])].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-        const labCols = [];
-        daysSorted.forEach((d) => {
-          const lbs = d.labs || {};
-          if (Object.keys(lbs).some((k) => lbs[k] !== null && lbs[k] !== undefined && lbs[k] !== '')) {
-            labCols.push(d);
+        // 4. Vitals Table (with PP, PI, abnormal highlighting)
+        let vitalsHtml = '';
+        if (cfg.vitals && Array.isArray(patient.vitalsLog) && patient.vitalsLog.length > 0) {
+          let vList = patient.vitalsLog
+            .map((v) => ({ v, ms: getExportVitalMs(v) }))
+            .filter((x) => !Number.isNaN(x.ms))
+            .sort((a, b) => a.ms - b.ms);
+          if (cfg.vitalsScope === '48h' && vList.length > 0) {
+            const maxMs = vList[vList.length - 1].ms;
+            vList = vList.filter((x) => (maxMs - x.ms) <= 48 * 3600000);
           }
-        });
-        let labHtml = '';
-        if (labCols.length > 0) {
-          const allKeys = [];
-          labCols.forEach((d) => {
-            Object.keys(d.labs || {}).forEach((k) => {
-              if (d.labs[k] !== null && d.labs[k] !== undefined && d.labs[k] !== '' && !allKeys.includes(k)) allKeys.push(k);
-            });
-          });
-          const labelMap = { wbc: 'WBC', neu: 'NEU%', lym: 'LYM%', hgb: 'Hgb', hct: 'Hct%', plt: 'PLT', crp: 'CRP', pct: 'PCT', ast: 'AST', alt: 'ALT', urea: 'Urea', crea: 'Creatinin', na: 'Na+', k: 'K+', cl: 'Cl-', glu: 'Glucose' };
-          labHtml = `
-            <div class="space-y-1.5 print-avoid-break">
-              <div class="text-xs font-bold uppercase tracking-wide text-slate-700 border-b border-slate-200 pb-1">Cận lâm sàng theo ngày</div>
-              <div class="overflow-x-auto">
-                <table class="w-full text-[11px] border-collapse border border-slate-200">
+          if (vList.length > 0) {
+            const hasPi = vList.some(({ v }) => v.pi !== null && v.pi !== undefined && !Number.isNaN(Number(v.pi)));
+            const fmtVTime = ({ v, ms }) => {
+              if (v.dateLabel && v.time) return `${String(v.dateLabel).slice(0, 5)} ${v.time}`;
+              if (v.dateKey && v.time) return `${String(v.dateKey).slice(5).split('-').reverse().join('/')} ${v.time}`;
+              const dObj = new Date(ms);
+              return `${String(dObj.getDate()).padStart(2, '0')}/${String(dObj.getMonth() + 1).padStart(2, '0')} ${String(dObj.getHours()).padStart(2, '0')}:${String(dObj.getMinutes()).padStart(2, '0')}`;
+            };
+            vitalsHtml = `
+              <div class="space-y-1.5 print-avoid-break">
+                <div class="text-xs font-bold uppercase tracking-wide text-slate-700 border-b border-slate-200 pb-1">Bảng Sinh hiệu (${cfg.vitalsScope === '48h' ? '48 giờ gần nhất' : 'Tất cả'} · ${vList.length} lượt)</div>
+                <table class="w-full text-[10px] border-collapse border border-slate-200">
                   <thead>
                     <tr class="bg-slate-100">
-                      <th class="border border-slate-200 px-2 py-1 text-left font-bold">Chỉ số</th>
-                      ${labCols.map((d) => `<th class="border border-slate-200 px-2 py-1 text-center font-bold">${escapeHtml(String(d.date || '').slice(5).split('-').reverse().join('/'))}</th>`).join('')}
+                      <th class="border border-slate-200 px-1.5 py-1 text-left font-bold">Thời gian</th>
+                      <th class="border border-slate-200 px-1.5 py-1 text-center font-bold">T (°C)</th>
+                      <th class="border border-slate-200 px-1.5 py-1 text-center font-bold">Mạch</th>
+                      <th class="border border-slate-200 px-1.5 py-1 text-center font-bold">NT</th>
+                      <th class="border border-slate-200 px-1.5 py-1 text-center font-bold">HA (PP)</th>
+                      <th class="border border-slate-200 px-1.5 py-1 text-center font-bold">SpO₂</th>
+                      ${hasPi ? '<th class="border border-slate-200 px-1.5 py-1 text-center font-bold">PI</th>' : ''}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${vList.map((item) => {
+                      const v = item.v;
+                      const hr = v.hr ?? v.pulse ?? null;
+                      const sbp = v.sbp ?? null;
+                      const dbp = v.dbp ?? null;
+                      const pp = (sbp !== null && dbp !== null) ? (sbp - dbp) : null;
+                      const tempCls = typeof v.temp === 'number' ? (v.temp >= 38.5 ? 'bg-rose-100 text-rose-800 font-bold' : v.temp >= 37.5 ? 'bg-amber-50 text-amber-800 font-semibold' : '') : '';
+                      const bpCls = pp !== null && pp <= 25 ? 'bg-rose-100 text-rose-800 font-bold' : '';
+                      const spo2Cls = typeof v.spo2 === 'number' && v.spo2 < 94 ? 'bg-rose-100 text-rose-800 font-bold' : '';
+                      const piCls = typeof v.pi === 'number' && v.pi <= 1.4 ? 'bg-rose-100 text-rose-800 font-bold' : '';
+                      return `
+                        <tr>
+                          <td class="border border-slate-200 px-1.5 py-0.5 font-medium whitespace-nowrap">${escapeHtml(fmtVTime(item))}</td>
+                          <td class="border border-slate-200 px-1.5 py-0.5 text-center ${tempCls}">${typeof v.temp === 'number' ? v.temp.toFixed(1) : '—'}</td>
+                          <td class="border border-slate-200 px-1.5 py-0.5 text-center">${hr !== null ? escapeHtml(String(hr)) : '—'}</td>
+                          <td class="border border-slate-200 px-1.5 py-0.5 text-center">${v.rr !== null && v.rr !== undefined ? escapeHtml(String(v.rr)) : '—'}</td>
+                          <td class="border border-slate-200 px-1.5 py-0.5 text-center ${bpCls}">${sbp !== null && dbp !== null ? `${sbp}/${dbp}${pp !== null ? ` (${pp})` : ''}` : '—'}</td>
+                          <td class="border border-slate-200 px-1.5 py-0.5 text-center ${spo2Cls}">${typeof v.spo2 === 'number' ? `${v.spo2}%` : '—'}</td>
+                          ${hasPi ? `<td class="border border-slate-200 px-1.5 py-0.5 text-center ${piCls}">${typeof v.pi === 'number' ? v.pi.toFixed(1) : '—'}</td>` : ''}
+                        </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>`;
+          }
+        }
+
+        // Normalize days sorted chronologically (Fixes Bug #1: d.dateKey || d.date)
+        const daysSorted = [...(patient.days || [])].sort((a, b) => getExportDayKey(a).localeCompare(getExportDayKey(b)));
+
+        // 5. Labs Table
+        let labHtml = '';
+        if (cfg.labs) {
+          let labCols = daysSorted.filter((d) => {
+            const lbs = d.labs || {};
+            return Object.keys(lbs).some((k) => lbs[k] !== null && lbs[k] !== undefined && lbs[k] !== '');
+          });
+          const totalLabDays = labCols.length;
+          if (cfg.labsScope === '5d' && labCols.length > 5) {
+            labCols = labCols.slice(-5);
+          }
+          if (labCols.length > 0) {
+            const allKeys = [];
+            labCols.forEach((d) => {
+              Object.keys(d.labs || {}).forEach((k) => {
+                if (d.labs[k] !== null && d.labs[k] !== undefined && d.labs[k] !== '' && !allKeys.includes(k)) allKeys.push(k);
+              });
+            });
+            const labelMap = { wbc: 'WBC', neu: 'NEU%', lym: 'LYM%', hgb: 'Hgb', hct: 'Hct%', plt: 'PLT', crp: 'CRP', pct: 'PCT', ast: 'AST', alt: 'ALT', urea: 'Urea', crea: 'Creatinin', na: 'Na+', k: 'K+', cl: 'Cl-', glu: 'Glucose' };
+            const denseCls = labCols.length > 6 ? 'text-[9px]' : 'text-[11px]';
+            const padCls = labCols.length > 6 ? 'px-1 py-0.5' : 'px-2 py-1';
+            labHtml = `
+              <div class="space-y-1.5 print-avoid-break">
+                <div class="text-xs font-bold uppercase tracking-wide text-slate-700 border-b border-slate-200 pb-1">Cận lâm sàng theo ngày${cfg.labsScope === '5d' && totalLabDays > 5 ? ` (5 ngày gần nhất / ${totalLabDays} ngày)` : ''}</div>
+                <table class="w-full ${denseCls} border-collapse border border-slate-200 table-fixed">
+                  <thead>
+                    <tr class="bg-slate-100">
+                      <th class="border border-slate-200 ${padCls} text-left font-bold w-20">Chỉ số</th>
+                      ${labCols.map((d) => `<th class="border border-slate-200 ${padCls} text-center font-bold">${escapeHtml(getExportDayLabel(d).slice(0, 5))}</th>`).join('')}
                     </tr>
                   </thead>
                   <tbody>
                     ${allKeys.map((k) => `
                       <tr>
-                        <td class="border border-slate-200 px-2 py-1 font-semibold bg-slate-50/60">${escapeHtml(labelMap[k] || k.toUpperCase())}</td>
-                        ${labCols.map((d) => `<td class="border border-slate-200 px-2 py-1 text-center">${d.labs && d.labs[k] !== undefined && d.labs[k] !== null && d.labs[k] !== '' ? escapeHtml(String(d.labs[k])) : '—'}</td>`).join('')}
+                        <td class="border border-slate-200 ${padCls} font-semibold bg-slate-50/60 truncate">${escapeHtml(labelMap[k] || k.toUpperCase())}</td>
+                        ${labCols.map((d) => `<td class="border border-slate-200 ${padCls} text-center">${d.labs && d.labs[k] !== undefined && d.labs[k] !== null && d.labs[k] !== '' ? escapeHtml(String(d.labs[k])) : '—'}</td>`).join('')}
                       </tr>`).join('')}
                   </tbody>
                 </table>
-              </div>
+              </div>`;
+          }
+        }
+
+        // 6. Imaging & Rapid Tests (consolidated; avoids duplicating inside Timeline when checked)
+        let imagingBlockHtml = '';
+        if (cfg.imaging) {
+          const imgItems = [];
+          daysSorted.forEach((d) => {
+            const dtShort = getExportDayLabel(d).slice(0, 5);
+            (d.imaging || []).filter(Boolean).forEach((txt) => {
+              imgItems.push({ dateShort: dtShort, text: String(txt).trim() });
+            });
+          });
+          if (imgItems.length > 0) {
+            imagingBlockHtml = `
+              <div class="space-y-1.5 print-avoid-break">
+                <div class="text-xs font-bold uppercase tracking-wide text-slate-700 border-b border-slate-200 pb-1">Chẩn đoán hình ảnh &amp; Test nhanh / Vi sinh</div>
+                <div class="space-y-1 text-[11px]">
+                  ${imgItems.slice().reverse().map((im) => `
+                    <div class="p-2 rounded-lg border border-indigo-100 bg-indigo-50/40">
+                      <span class="font-bold text-indigo-800 mr-1.5">[${escapeHtml(im.dateShort)}]</span>
+                      <span>${highlightAbnormalImagingHtml(im.text)}</span>
+                    </div>`).join('')}
+                </div>
+              </div>`;
+          }
+        }
+
+        // 7. Clinical Timeline & Orders (Fixes Bug #1 & Bug #2)
+        let timelineHtml = '';
+        if (cfg.timeline && daysSorted.length > 0) {
+          let daysUse = [...daysSorted].reverse();
+          const totalDays = daysUse.length;
+          if (cfg.timelineScope === '3d' && daysUse.length > 3) {
+            daysUse = daysUse.slice(0, 3);
+          }
+          timelineHtml = `
+            <div class="space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wide text-slate-700 border-b border-slate-200 pb-1">Diễn biến lâm sàng &amp; Y lệnh theo ngày${cfg.timelineScope === '3d' && totalDays > 3 ? ` (3 ngày gần nhất / ${totalDays} ngày)` : ''}</div>
+              ${daysUse.map((d) => {
+                const dt = getExportDayLabel(d);
+                const clin = (d.clinicalSummary || []).filter(Boolean);
+                const meds = getExportDayMeds(d);
+                const imgs = cfg.imaging ? [] : (d.imaging || []).filter(Boolean);
+                return `
+                  <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 space-y-1 text-[11px] print-avoid-break">
+                    <div class="font-bold text-teal-800">Ngày ${escapeHtml(dt)}</div>
+                    ${clin.length ? `<div><span class="font-semibold text-slate-600">Diễn biến:</span> ${clin.map((c) => escapeHtml(c)).join(' · ')}</div>` : ''}
+                    ${imgs.length ? `<div><span class="font-semibold text-indigo-700">CĐHA / Test:</span> ${imgs.map((x) => escapeHtml(x)).join(' · ')}</div>` : ''}
+                    ${meds.length ? `<div><span class="font-semibold text-emerald-700">Y lệnh:</span> ${meds.map((m) => escapeHtml(m)).join(' · ')}</div>` : ''}
+                  </div>`;
+              }).join('')}
             </div>`;
         }
 
-        const chartUrl = captureTempChartDataUrl(patient);
-        const chartHtml = chartUrl ? `
-          <div class="space-y-1.5 print-avoid-break">
-            <div class="text-xs font-bold uppercase tracking-wide text-slate-700 border-b border-slate-200 pb-1">Biểu đồ Nhiệt độ (${escapeHtml(fStatus ? fStatus.text : '')})</div>
-            <img src="${chartUrl}" alt="Biểu đồ nhiệt độ" class="w-full max-h-56 object-contain border border-slate-200 rounded-lg bg-white p-1">
-          </div>` : '';
-
-        const daysRev = [...daysSorted].reverse();
-        const timelineHtml = daysRev.length > 0 ? `
-          <div class="space-y-2">
-            <div class="text-xs font-bold uppercase tracking-wide text-slate-700 border-b border-slate-200 pb-1">Diễn biến lâm sàng &amp; Y lệnh theo ngày</div>
-            ${daysRev.map((d) => {
-              const dt = String(d.date || '').split('-').reverse().join('/');
-              const clin = (d.clinicalSummary || []).filter(Boolean);
-              const meds = (d.medications || []).filter(Boolean);
-              const imgs = (d.imaging || []).filter(Boolean);
-              return `
-                <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/50 space-y-1 text-[11px] print-avoid-break">
-                  <div class="font-bold text-teal-800">Ngày ${escapeHtml(dt)}</div>
-                  ${clin.length ? `<div><span class="font-semibold text-slate-600">Diễn biến:</span> ${clin.map((c) => escapeHtml(c)).join(' · ')}</div>` : ''}
-                  ${imgs.length ? `<div><span class="font-semibold text-indigo-700">CĐHA / Test:</span> ${imgs.map((x) => escapeHtml(x)).join(' · ')}</div>` : ''}
-                  ${meds.length ? `<div><span class="font-semibold text-emerald-700">Y lệnh:</span> ${meds.map((m) => escapeHtml(m)).join(' · ')}</div>` : ''}
-                </div>`;
-            }).join('')}
-          </div>` : '';
+        // 8. Handoff Note & Todos
+        let todosHtml = '';
+        const hasHandoffForExport = Boolean(patient.handoffNote && patient.handoffNote.trim());
+        const hasTodosForExport = Array.isArray(patient.todos) && patient.todos.length > 0;
+        if (cfg.todos && (hasHandoffForExport || hasTodosForExport)) {
+          todosHtml = `
+            <div class="space-y-1.5 print-avoid-break">
+              <div class="text-xs font-bold uppercase tracking-wide text-slate-700 border-b border-slate-200 pb-1">Ghi chú bàn giao &amp; Việc cần làm</div>
+              ${hasHandoffForExport ? `<div class="p-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-950 font-semibold">📌 ${escapeHtml(patient.handoffNote.trim())}</div>` : ''}
+              ${hasTodosForExport ? `<ul class="space-y-1 text-[11px]">${patient.todos.map((td) => `<li class="flex items-start gap-1.5 ${td.done ? 'line-through text-slate-400' : 'text-slate-800 font-medium'}"><span>${td.done ? '☑' : '☐'}</span><span>${escapeHtml(td.text || '')}</span></li>`).join('')}</ul>` : ''}
+            </div>`;
+        }
 
         return `
           <div class="flex items-start justify-between gap-3 border-b-2 border-teal-700 pb-3">
@@ -12438,20 +13194,25 @@
             <div><span class="text-slate-500">SBA:</span> <strong>${escapeHtml(displaySba)}</strong></div>
             <div><span class="text-slate-500">Giới:</span> <strong>${patient.sex === 'F' ? 'Nữ' : 'Nam'}</strong></div>
             <div><span class="text-slate-500">Tuổi:</span> <strong>${escapeHtml(patient.age || '—')}</strong></div>
-            <div><span class="text-slate-500">Cân nặng:</span> <strong>${patient.weight ? `${patient.weight} kg` : '—'}</strong></div>
-            <div><span class="text-slate-500">Chiều cao:</span> <strong>${patient.height ? `${patient.height} cm` : '—'}</strong></div>
+            <div><span class="text-slate-500">Ngày sinh:</span> <strong>${escapeHtml(displayDob)}</strong></div>
+            <div><span class="text-slate-500">CN / CC:</span> <strong>${patient.weight ? `${patient.weight}kg` : '—'} / ${patient.height ? `${patient.height}cm` : '—'}</strong></div>
           </div>
 
           <div class="space-y-1 text-xs">
-            <div><span class="font-semibold text-slate-500">Chẩn đoán:</span> <strong class="text-slate-900">${escapeHtml(patient.diagnosis || 'Chưa nhập')}</strong></div>
+            <div><span class="font-semibold text-slate-500">Chẩn đoán:</span> <strong class="text-slate-900">${escapeHtml(patient.diagnosis || 'Chưa nhập')}</strong>${feverTimeline ? ` <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">SXH · Ngày bệnh N${feverTimeline.dayNum}</span>` : ''}</div>
             ${patient.allergy ? `<div><span class="font-semibold text-rose-600">Dị ứng:</span> <span class="text-rose-800 font-semibold">${escapeHtml(patient.allergy)}</span></div>` : ''}
-            ${fStatus ? `<div><span class="font-semibold text-slate-500">Trạng thái sốt:</span> <strong>${escapeHtml(fStatus.text)}</strong></div>` : ''}
+            ${feverLabel ? `<div><span class="font-semibold text-slate-500">Trạng thái sốt:</span> <strong>${escapeHtml(feverLabel)}</strong></div>` : ''}
+            ${activeAbxHtml}
           </div>
 
           ${anthroHtml}
+          ${dengueHtml}
           ${labHtml}
           ${chartHtml}
+          ${vitalsHtml}
+          ${imagingBlockHtml}
           ${timelineHtml}
+          ${todosHtml}
         `;
       }
 
@@ -12460,13 +13221,92 @@
         const card = document.getElementById('export-preview-card');
         if (!pt || !card) return;
         const hideId = Boolean(document.getElementById('chk-export-mask-id')?.checked);
-        card.innerHTML = buildPatientExportHtml(pt, hideId);
+        const prefs = readExportPrefsFromUI();
+        saveExportPrefs(prefs);
+        card.innerHTML = buildPatientExportHtml(pt, hideId, prefs);
+        const warnEl = document.getElementById('export-zalo-warning');
+        if (warnEl) {
+          requestAnimationFrame(() => {
+            if (card.scrollHeight > 1600) {
+              warnEl.classList.remove('hidden');
+            } else {
+              warnEl.classList.add('hidden');
+            }
+          });
+        }
+      }
+
+      function applyExportPreset(presetName) {
+        const maskEl = document.getElementById('chk-export-mask-id');
+        let next = getDefaultExportPrefs();
+        if (presetName === 'zalo') {
+          // Per Doctor Tài: do NOT auto-enable mask identity; keep full clinical timeline
+          next = {
+            anthro: true,
+            dengue: true,
+            tempChart: true,
+            vitals: false,
+            vitalsScope: '48h',
+            labs: true,
+            labsScope: '5d',
+            imaging: true,
+            timeline: true,
+            timelineScope: 'all',
+            todos: false
+          };
+        } else if (presetName === 'handover') {
+          if (maskEl) maskEl.checked = false;
+          next = {
+            anthro: true,
+            dengue: true,
+            tempChart: false,
+            vitals: true,
+            vitalsScope: '48h',
+            labs: true,
+            labsScope: '5d',
+            imaging: false,
+            timeline: true,
+            timelineScope: '3d',
+            todos: true
+          };
+        } else if (presetName === 'full') {
+          if (maskEl) maskEl.checked = false;
+          next = {
+            anthro: true,
+            dengue: true,
+            tempChart: true,
+            vitals: true,
+            vitalsScope: 'all',
+            labs: true,
+            labsScope: 'all',
+            imaging: true,
+            timeline: true,
+            timelineScope: 'all',
+            todos: true
+          };
+        }
+        applyExportPrefsToUI(next);
+        renderPatientExportPreview();
       }
 
       function openPatientExportModal(patient) {
         currentExportPatientId = patient.id;
         const modal = document.getElementById('modal-export-patient');
         if (!modal) return;
+
+        // Cache both charts once when opening modal for 0ms toggle responsiveness
+        exportChartCache = {
+          patientId: patient.id,
+          tempUrl: captureTempChartDataUrl(patient),
+          dengueUrl: patient.isDengue ? captureDengueChartDataUrl(patient) : null
+        };
+
+        const dengueWrap = document.getElementById('wrap-chk-exp-dengue');
+        if (dengueWrap) {
+          dengueWrap.classList.toggle('hidden', !patient.isDengue);
+        }
+
+        applyExportPrefsToUI(loadExportPrefs());
         renderPatientExportPreview();
         modal.classList.remove('hidden');
         modal.classList.add('flex');
@@ -12478,6 +13318,7 @@
         if (!modal) return;
         modal.classList.add('hidden');
         modal.classList.remove('flex');
+        exportChartCache = { patientId: null, tempUrl: null, dengueUrl: null };
       }
 
       document.getElementById('btn-close-export-modal')?.addEventListener('click', closePatientExportModal);
@@ -12485,6 +13326,14 @@
         if (e.target.id === 'modal-export-patient') closePatientExportModal();
       });
       document.getElementById('chk-export-mask-id')?.addEventListener('change', renderPatientExportPreview);
+
+      document.querySelectorAll('.export-preset-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          applyExportPreset(btn.getAttribute('data-export-preset'));
+        });
+      });
+
+      document.getElementById('export-section-controls')?.addEventListener('change', renderPatientExportPreview);
 
       document.getElementById('btn-do-export-pdf')?.addEventListener('click', () => {
         const preview = document.getElementById('export-preview-card');
@@ -12503,6 +13352,51 @@
         }, 120);
       });
 
+      async function downloadExportPngFromCanvas(canvas, pt) {
+        const link = document.createElement('a');
+        const safeRoom = String(pt.room || 'BN').replace(/[^a-zA-Z0-9]/g, '');
+        const hideId = Boolean(document.getElementById('chk-export-mask-id')?.checked);
+        const safeName = hideId ? 'AnDanh' : String(pt.name || 'HoSo').replace(/[^a-zA-Z0-9À-ỹ]+/g, '_').slice(0, 28);
+        link.download = `HoSo_${safeRoom}_${safeName}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+      }
+
+      document.getElementById('btn-do-export-copy')?.addEventListener('click', async () => {
+        const preview = document.getElementById('export-preview-card');
+        const pt = state.patients.find((p) => p.id === currentExportPatientId);
+        if (!preview || !pt) return;
+        if (typeof html2canvas === 'undefined') {
+          showToast('Thư viện xuất ảnh chưa tải xong — vui lòng dùng nút Xuất / In PDF', 'error');
+          return;
+        }
+        try {
+          if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof ClipboardItem !== 'undefined') {
+            showToast('Đang tạo & copy ảnh vào bộ nhớ tạm...', 'info');
+            const blobPromise = html2canvas(preview, { scale: 2, backgroundColor: '#ffffff', useCORS: true })
+              .then((canvas) => new Promise((resolve, reject) => {
+                canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('toBlob failed'))), 'image/png');
+              }));
+            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blobPromise })]);
+            showToast('📋 Đã copy ảnh! Dán (Ctrl+V / Dán) thẳng vào Zalo.');
+            return;
+          }
+          // Fallback to PNG download if Clipboard Image API is unsupported
+          showToast('Trình duyệt không hỗ trợ copy ảnh trực tiếp — đang tải file PNG...', 'info');
+          const canvas = await html2canvas(preview, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+          await downloadExportPngFromCanvas(canvas, pt);
+          showToast('Đã tải ảnh PNG tóm tắt hồ sơ!');
+        } catch (err) {
+          try {
+            const canvas = await html2canvas(preview, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
+            await downloadExportPngFromCanvas(canvas, pt);
+            showToast('Trình duyệt chặn copy ảnh — đã tự động tải file PNG thay thế!');
+          } catch {
+            showToast('Không thể xuất ảnh trên trình duyệt này — hãy dùng nút Xuất / In PDF', 'error');
+          }
+        }
+      });
+
       document.getElementById('btn-do-export-png')?.addEventListener('click', async () => {
         const preview = document.getElementById('export-preview-card');
         const pt = state.patients.find((p) => p.id === currentExportPatientId);
@@ -12514,13 +13408,7 @@
         try {
           showToast('Đang tạo file ảnh PNG sắc nét...', 'info');
           const canvas = await html2canvas(preview, { scale: 2, backgroundColor: '#ffffff', useCORS: true });
-          const link = document.createElement('a');
-          const safeRoom = String(pt.room || 'BN').replace(/[^a-zA-Z0-9]/g, '');
-          const hideId = Boolean(document.getElementById('chk-export-mask-id')?.checked);
-          const safeName = hideId ? 'AnDanh' : String(pt.name || 'HoSo').replace(/[^a-zA-Z0-9À-ỹ]+/g, '_').slice(0, 28);
-          link.download = `HoSo_${safeRoom}_${safeName}.png`;
-          link.href = canvas.toDataURL('image/png');
-          link.click();
+          await downloadExportPngFromCanvas(canvas, pt);
           showToast('Đã tải ảnh PNG tóm tắt hồ sơ!');
         } catch (err) {
           showToast('Không thể xuất ảnh trên trình duyệt này — hãy dùng nút Xuất / In PDF', 'error');
@@ -12544,6 +13432,16 @@
           pullFromCloud(true, false);
         }
       }
+      let lastVisibilityPullAt = 0;
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState !== 'visible') return;
+        if (IS_TEST_ENV || !syncConfig.url || !syncConfig.accessKey || !syncConfig.autoSync) return;
+        if (dirtyPatientIds.size > 0 || deletedPatientIds.size > 0) return;
+        const nowTs = Date.now();
+        if (nowTs - lastVisibilityPullAt < 15000) return;
+        lastVisibilityPullAt = nowTs;
+        pullFromCloud(true, false);
+      });
 
       // ======================== SXH SPREADSHEET EXPORT ========================
       let sxhExportSelectedIds = new Set();
