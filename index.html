@@ -152,10 +152,10 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col overflow-x-clip bg-[#F8FAFC] text-slate-900">
+<body class="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col overflow-x-clip bg-[#F8FAFC] text-slate-900">
 
   <!-- Test Environment Banner (Sandbox Mode — Never touches real Google Sheet) -->
-  <div id="test-env-banner" class="hidden sticky top-0 z-40 bg-amber-500 text-amber-950 px-3 sm:px-5 py-1.5 border-b border-amber-600 shadow-xs">
+  <div id="test-env-banner" class="hidden shrink-0 sticky top-0 z-40 bg-amber-500 text-amber-950 px-3 sm:px-5 py-1.5 border-b border-amber-600 shadow-xs">
     <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
       <div class="flex items-center gap-1.5 min-w-0">
         <span>🧪 MÔI TRƯỜNG TEST (SANDBOX)</span>
@@ -169,7 +169,7 @@
   </div>
 
   <!-- Top App Bar (Clinical Calm: 48px slim on Mobile, Clean Command Bar on Desktop) -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90 px-3 sm:px-5 h-12 lg:h-14 flex items-center">
+  <header class="shrink-0 sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90 px-3 sm:px-5 h-12 lg:h-14 flex items-center">
     <div class="max-w-[1600px] w-full mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <button id="btn-go-dashboard" type="button" title="Về Màn hình chính (Tổng quan đi buồng) [Esc]"
@@ -215,11 +215,11 @@
   </header>
 
   <!-- Main Workspace (Desktop 100vh 3-Zone Independent Scroll | Mobile Thumb-Zone) -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row gap-3.5 p-3 sm:p-4 lg:h-[calc(100vh-56px)] lg:overflow-hidden pb-20 lg:pb-4">
+  <main class="flex-1 lg:min-h-0 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row gap-3.5 p-3 sm:p-4 lg:overflow-hidden pb-20 lg:pb-4">
 
     <!-- Zone 1 — Left Column (340px on Desktop): Patient List -->
-    <aside id="patient-sidebar" class="w-full lg:w-[340px] shrink-0 flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden lg:h-full">
-      <!-- Search + Compact Filter Strip -->
+    <aside id="patient-sidebar" class="w-full lg:w-[340px] shrink-0 flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden lg:h-full lg:min-h-0">
+      <!-- Search + Room List + Filter Strip -->
       <div class="p-2.5 border-b border-slate-100 space-y-2 shrink-0 bg-white">
         <div class="relative">
           <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
@@ -228,21 +228,36 @@
           <kbd class="hidden lg:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold text-slate-400 bg-white border border-slate-200 rounded absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">/</kbd>
         </div>
 
+        <!-- Room List Filter (Phòng tôi khám hôm nay) -->
+        <div class="space-y-1.5 pt-0.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-[11px] font-semibold text-slate-600 truncate">Phòng tôi khám hôm nay</span>
+              <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-300 px-1.5 py-0.5 rounded-md shrink-0" title="Phòng có bệnh nhân Sốt xuất huyết đánh dấu màu vàng"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>SXH</span>
+            </div>
+            <button id="btn-toggle-room-collapse" type="button"
+              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold text-[#0F766E] bg-teal-50 border border-teal-200 hover:bg-teal-100 transition shrink-0">
+              <span id="label-room-collapse">Thu gọn ▲</span>
+            </button>
+          </div>
+          <div id="room-filter-bar" class="flex flex-wrap items-center gap-1.5 max-h-36 overflow-y-auto custom-scroll">
+            <!-- Auto-wrapping room grid or collapsed 1-row selected rooms injected by JS -->
+          </div>
+        </div>
+
         <!-- 1-Row Clinical Filter Strip (horizontal scroll on mobile, no emojis) -->
-        <div id="clinical-alert-filter-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar text-[11px] py-0.5">
+        <div id="clinical-alert-filter-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar text-[11px] pt-1 border-t border-slate-100">
           <!-- Filter chips injected by JS -->
         </div>
 
-        <!-- Active Room Filter Pill + Sort Controls -->
+        <!-- List Header + Export SXH + Sort Controls -->
         <div class="flex items-center justify-between gap-2 pt-0.5">
-          <div id="room-filter-bar" class="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar">
-            <!-- Active room pill injected by JS -->
-          </div>
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 truncate">Danh sách đi buồng</span>
           <div class="flex items-center gap-1 shrink-0">
-            <button id="btn-open-sxh-export" type="button" title="Xuất danh sách SXH ra Excel"
-              class="lg:hidden inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
-              <i data-lucide="sheet" class="w-3 h-3 text-rose-600"></i>
-              <span>SXH</span>
+            <button id="btn-open-sxh-export" type="button" title="Xuất danh sách bệnh nhân Sốt xuất huyết theo mẫu Excel / Google Sheets"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border border-rose-200 bg-rose-50/70 text-rose-700 hover:bg-rose-100 hover:border-rose-300 transition">
+              <i data-lucide="file-spreadsheet" class="w-3 h-3 text-rose-600"></i>
+              <span>Xuất SXH</span>
             </button>
             <button id="btn-cycle-patient-sort" type="button" title="Đổi kiểu sắp xếp: Mới nhất → Theo phòng → Lâu chưa nạp"
               class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
@@ -251,8 +266,6 @@
             </button>
           </div>
         </div>
-        <!-- Hidden legacy collapse toggle kept for zero-break compatibility -->
-        <button id="btn-toggle-room-collapse" type="button" class="hidden"><span id="label-room-collapse"></span></button>
       </div>
 
       <!-- 3-Line Standardized Patient Cards List -->
@@ -262,7 +275,7 @@
     </aside>
 
     <!-- Zone 2 + Zone 3 (Dashboard) OR Wide Patient Chart Pane -->
-    <section id="patient-detail-pane" class="flex-1 min-w-0 hidden lg:block lg:h-full lg:overflow-y-auto custom-scroll">
+    <section id="patient-detail-pane" class="flex-1 min-w-0 hidden lg:block lg:h-full lg:min-h-0 lg:overflow-y-auto custom-scroll">
       <!-- Rendered dynamically by JS -->
     </section>
 
@@ -6694,8 +6707,11 @@
       function renderRoomFilters() {
         const bar = document.getElementById('room-filter-bar');
         if (!bar) return;
+        const collapseLabel = document.getElementById('label-room-collapse');
         const stats = getRoomStatsList();
         const rooms = stats.map((st) => st.room);
+        const statsByRoom = new Map(stats.map((st) => [st.room, st]));
+
         if (Array.isArray(state.selectedRooms)) {
           const valid = state.selectedRooms.filter((r) => rooms.includes(r));
           if (valid.length !== state.selectedRooms.length) {
@@ -6706,17 +6722,67 @@
           state.selectedRooms = [];
         }
 
-        // Compact active room pill only (full room map lives in Center Command View)
-        if (state.wardScope === 'mine' && state.selectedRooms.length > 0) {
-          const sortedSel = [...state.selectedRooms].sort(compareRoomsAsc);
-          bar.innerHTML = sortedSel.slice(0, 3).map((r) =>
-            `<button type="button" data-room-filter="${escapeHtml(r)}" title="Bấm để bỏ lọc phòng ${escapeHtml(r)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-[#0F766E] border border-teal-200 hover:bg-teal-100 shrink-0 tabular-nums">${escapeHtml(r)} <span class="opacity-70">×</span></button>`
-          ).join('') + (sortedSel.length > 3 ? `<span class="text-[10px] font-bold text-teal-700 shrink-0">+${sortedSel.length - 3}</span>` : '') +
-            `<button type="button" data-room-filter="ALL" class="px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-slate-700 shrink-0">Toàn khoa</button>`;
-        } else {
-          const filteredCount = getFilteredPatients().length;
-          bar.innerHTML = `<span class="text-[11px] font-semibold text-slate-500 tabular-nums truncate">Toàn khoa · ${filteredCount} BN</span>`;
+        const activeRooms = state.wardScope === 'mine' ? state.selectedRooms : [];
+        const isCollapsed = Boolean(state.roomFilterCollapsed);
+        if (collapseLabel) {
+          collapseLabel.textContent = isCollapsed
+            ? (activeRooms.length > 0 ? `Chọn phòng (${activeRooms.length}) ▼` : 'Mở rộng ▼')
+            : 'Thu gọn ▲';
         }
+
+        // Collapsed: show ONLY 1 compact row of selected rooms (or Tất cả)
+        if (isCollapsed) {
+          if (activeRooms.length === 0) {
+            const sxhRoomCount = stats.filter((st) => st.dengueCount > 0).length;
+            bar.innerHTML = `
+              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#0F766E] text-white tabular-nums">Tất cả (${state.patients.length} BN)</span>
+              ${sxhRoomCount > 0 ? `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-300 tabular-nums"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>${sxhRoomCount} phòng SXH</span>` : ''}
+            `;
+          } else {
+            const sortedSel = [...activeRooms].sort(compareRoomsAsc);
+            bar.innerHTML = sortedSel.map((r) => {
+              const st = statsByRoom.get(r) || { count: 0, dengueCount: 0 };
+              const hasDengue = st.dengueCount > 0;
+              const cls = hasDengue
+                ? 'bg-amber-500 text-white border-amber-600 hover:bg-amber-600'
+                : 'bg-[#0F766E] text-white border-[#0F766E] hover:bg-teal-800';
+              const dot = hasDengue ? '<span class="w-1.5 h-1.5 rounded-full bg-white mr-1"></span>' : '';
+              return `<button type="button" data-room-filter="${escapeHtml(r)}" title="Bấm để bỏ lọc phòng ${escapeHtml(r)}" class="inline-flex items-center px-2 py-1 rounded-lg text-xs font-semibold border transition tabular-nums ${cls}">${dot}${escapeHtml(r)} (${st.count}) <span class="ml-1 opacity-80">×</span></button>`;
+            }).join('') + `<button type="button" data-room-filter="ALL" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-[#0F766E] hover:bg-slate-100 transition">Tất cả</button>`;
+          }
+          return;
+        }
+
+        // Expanded: auto-wrapping grid of ALL rooms
+        const isAllActive = activeRooms.length === 0;
+        const allCls = isAllActive
+          ? 'bg-[#0F766E] text-white border-[#0F766E] shadow-xs'
+          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
+
+        const roomButtons = stats.map((st) => {
+          const active = activeRooms.includes(st.room);
+          const hasDengue = st.dengueCount > 0;
+          let cls = '';
+          if (hasDengue) {
+            cls = active
+              ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
+              : 'bg-amber-50 text-amber-900 border-amber-400 hover:bg-amber-100';
+          } else {
+            cls = active
+              ? 'bg-[#0F766E] text-white border-[#0F766E] shadow-xs'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
+          }
+          const dotHtml = hasDengue
+            ? `<span class="inline-block w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-amber-500'} mr-1"></span>`
+            : '';
+          const checkHtml = active ? '✓ ' : '';
+          const titleAttr = hasDengue
+            ? ` title="Phòng ${escapeHtml(st.room)} có ${st.dengueCount} BN Sốt xuất huyết"`
+            : '';
+          return `<button type="button" data-room-filter="${escapeHtml(st.room)}"${titleAttr} class="inline-flex items-center px-2 py-1 rounded-lg text-xs font-semibold border transition tabular-nums ${cls}">${dotHtml}${checkHtml}${escapeHtml(st.room)} (${st.count})</button>`;
+        }).join('');
+
+        bar.innerHTML = `<button type="button" data-room-filter="ALL" class="inline-flex items-center px-2 py-1 rounded-lg text-xs font-semibold border transition tabular-nums ${allCls}">Tất cả (${state.patients.length})</button>${roomButtons}`;
       }
 
       function renderClinicalAlertFilterBar() {
@@ -6846,30 +6912,35 @@
         listEl.innerHTML = filtered.map((p) => {
           const isSelected = p.id === state.selectedId;
           const badge = getPatientTopPriorityBadge(p);
-          const liveLine = getPatientLiveSummaryLine(p);
           const hasHandoff = (Array.isArray(p.handoffNotes) && p.handoffNotes.length > 0) || (p.handoffNote && p.handoffNote.trim());
+          const pad2 = (n) => String(n).padStart(2, '0');
+          const timeTag = (() => {
+            if (!p.lastIngestAt) return 'Chưa nạp';
+            const dt = new Date(p.lastIngestAt);
+            const now = new Date();
+            const sameDay = dt.getDate() === now.getDate() && dt.getMonth() === now.getMonth() && dt.getFullYear() === now.getFullYear();
+            return sameDay ? `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}` : `${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
+          })();
           const cardCls = isSelected
             ? 'bg-teal-50/70 border-l-[3px] border-l-[#0F766E]'
             : `bg-white hover:bg-slate-50/80 border-l-[3px] ${badge.borderCls}`;
 
           return `
             <button type="button" data-select-patient="${escapeHtml(p.id)}"
-              class="w-full text-left px-3 py-2.5 transition flex flex-col gap-1 ${cardCls}">
+              class="w-full text-left px-3 py-2 transition flex flex-col gap-1 ${cardCls}">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 min-w-0">
                   <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-bold shrink-0 tabular-nums">${escapeHtml(p.room || '—')}</span>
                   <span class="text-[13px] font-bold text-slate-900 truncate">${escapeHtml(maskName(p.name))}</span>
-                  ${p.age ? `<span class="text-[11px] text-slate-400 shrink-0 hidden sm:inline">· ${escapeHtml(p.age)}</span>` : ''}
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   ${hasHandoff ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500" title="Có ghi chú bàn giao"></span>' : ''}
                   ${badge.label ? `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold leading-none tabular-nums ${badge.pillCls}">${escapeHtml(badge.label)}</span>` : ''}
                 </div>
               </div>
-              <p class="text-xs text-slate-600 line-clamp-1">${escapeHtml(p.diagnosis || 'Chưa ghi chẩn đoán')}</p>
-              <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums">
-                <span class="truncate font-medium">${escapeHtml(liveLine)}</span>
-                ${p.age ? `<span class="text-[10px] text-slate-400 shrink-0 sm:hidden">${escapeHtml(p.age)}</span>` : ''}
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-xs text-slate-600 line-clamp-1 min-w-0">${escapeHtml(p.diagnosis || 'Chưa ghi chẩn đoán')}</p>
+                <span class="text-[10px] text-slate-400 shrink-0 tabular-nums">${escapeHtml(timeTag)}</span>
               </div>
             </button>
           `;
@@ -8355,6 +8426,209 @@
         });
       }
 
+      function getAfebrileHours(patient) {
+        if (!patient) return { hours: null, latestHasFever: false };
+        const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+        const latestDay = days.length > 0 ? days[days.length - 1] : null;
+        const latestHasFever = Boolean(latestDay && ((latestDay.maxTemp && Number(latestDay.maxTemp) >= 38.0) || /sốt cao|còn sốt/i.test(latestDay.feverStatus || '')));
+        if (latestHasFever) return { hours: 0, latestHasFever: true };
+
+        let hours = null;
+        if (patient.afebrileSince) {
+          const afDate = new Date(patient.afebrileSince);
+          if (!Number.isNaN(afDate.getTime())) {
+            hours = Math.max(0, Math.floor((Date.now() - afDate.getTime()) / 3600000));
+          }
+        } else if (days.length > 0) {
+          let firstAfebKey = null;
+          for (let i = days.length - 1; i >= 0; i--) {
+            const d = days[i];
+            const isAfeb = /hết sốt|không sốt/i.test(d.feverStatus || '') ||
+              ((d.clinicalSummary || []).some((l) => /hết sốt|không sốt/i.test(l)) && !(d.maxTemp && Number(d.maxTemp) >= 38.0));
+            if (isAfeb) firstAfebKey = d.dateKey;
+            else break;
+          }
+          if (firstAfebKey) {
+            const afEst = new Date(`${firstAfebKey}T08:00`);
+            if (!Number.isNaN(afEst.getTime())) {
+              hours = Math.max(0, Math.floor((Date.now() - afEst.getTime()) / 3600000));
+            }
+          }
+        }
+        return { hours, latestHasFever: false };
+      }
+
+      function evaluateNonDengueDischarge(patient) {
+        if (!patient || patient.isDengue) return { verdict: 'not_applicable', badge: '', reason: '' };
+        const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+        const latestDay = days.length > 0 ? days[days.length - 1] : null;
+        const notesArr = Array.isArray(patient.handoffNotes) && patient.handoffNotes.length > 0
+          ? patient.handoffNotes.map((n) => n.text || '')
+          : (patient.handoffNote ? [patient.handoffNote] : []);
+        const latestClinicalText = latestDay ? (latestDay.clinicalSummary || []).join(' ; ') : '';
+        const planText = [...notesArr, latestClinicalText].join(' ; ');
+
+        // 1. Explicit physician discharge plan in handoff/progress notes
+        if (/dự kiến\s*(?:ra viện|rv|xuất viện)|cân nhắc\s*(?:ra viện|rv)|xem xét\s*(?:ra viện|rv)|cho\s*(?:ra viện|xuất viện)|ra viện\s*(?:hôm nay|sáng mai|mai|chiều nay)|\brv\s*(?:hôm nay|mai|sáng mai)/i.test(planText)) {
+          return { verdict: 'planned', badge: 'Dự kiến RV', reason: 'Đã ghi chú dự kiến ra viện' };
+        }
+
+        if (!latestDay) return { verdict: 'not_ready', badge: '', reason: '' };
+
+        // 2. Hard Stops (safety guard against false positives)
+        if (patient.onCall) return { verdict: 'not_ready', badge: '', reason: 'Đang theo dõi tua trực' };
+        const latestHasFever = (latestDay.maxTemp && Number(latestDay.maxTemp) >= 38.0) || /sốt cao|còn sốt/i.test(latestDay.feverStatus || '');
+        if (latestHasFever) return { verdict: 'not_ready', badge: '', reason: 'Còn sốt' };
+
+        if (/thở nhanh|rút lõm|co kéo|thở oxy|thở\s*o2|spo2\s*(?:8\d|9[0-3])|ran ẩm nhiều|ran rít nhiều|li bì|co giật|mất nước|nôn nhiều|nôn liên tục|tiêu lỏng nhiều|sốc|shock/i.test(latestClinicalText)) {
+          return { verdict: 'not_ready', badge: '', reason: 'Lâm sàng chưa ổn định' };
+        }
+
+        const latestLabs = latestDay.labs || {};
+        if ((latestLabs.crp !== undefined && Number(latestLabs.crp) > 40) ||
+            (latestLabs.pct !== undefined && Number(latestLabs.pct) >= 0.5) ||
+            (latestLabs.wbc !== undefined && Number(latestLabs.wbc) > 18) ||
+            (latestLabs.plt !== undefined && Number(latestLabs.plt) < 100)) {
+          return { verdict: 'not_ready', badge: '', reason: 'CLS còn bất thường' };
+        }
+
+        // Check active antibiotics (IV < 3 days = hard stop for auto-suggestion)
+        const abStats = computeAntibioticStats(patient).filter((a) => a.isActive);
+        const activeIvAb = abStats.find((a) => /TMC|TTM|tĩnh mạch|IV/i.test(a.route || a.label || a.name || ''));
+        if (activeIvAb && activeIvAb.days < 3) {
+          return { verdict: 'not_ready', badge: '', reason: `KS tiêm mới N${activeIvAb.days}` };
+        }
+
+        // 3. Positive Signals: afebrile duration + clinical stability
+        let afebrileHours = null;
+        if (patient.afebrileSince) {
+          const afDate = new Date(patient.afebrileSince);
+          if (!Number.isNaN(afDate.getTime())) {
+            afebrileHours = Math.max(0, Math.floor((Date.now() - afDate.getTime()) / 3600000));
+          }
+        } else {
+          let firstAfebKey = null;
+          for (let i = days.length - 1; i >= 0; i--) {
+            const d = days[i];
+            const isAfeb = /hết sốt|không sốt/i.test(d.feverStatus || '') ||
+              ((d.clinicalSummary || []).some((l) => /hết sốt|không sốt/i.test(l)) && !(d.maxTemp && Number(d.maxTemp) >= 38));
+            if (isAfeb) firstAfebKey = d.dateKey;
+            else break;
+          }
+          if (firstAfebKey) {
+            const afEst = new Date(`${firstAfebKey}T08:00`);
+            if (!Number.isNaN(afEst.getTime())) {
+              afebrileHours = Math.max(0, Math.floor((Date.now() - afEst.getTime()) / 3600000));
+            }
+          }
+        }
+
+        const hasRecoveryNote = /ổn định|khá hơn|đỡ nhiều|ăn uống được|ăn uống khá|bú tốt|phổi êm|thông khí đều|hết nôn|phân sệt|giảm ho|chơi ngoan/i.test(latestClinicalText);
+        const neverHadFever = !days.some((d) => (d.maxTemp && Number(d.maxTemp) >= 38.0) || /sốt/i.test(d.feverStatus || ''));
+
+        if (afebrileHours !== null && afebrileHours >= 48) {
+          const abPart = activeIvAb ? ` · KS tiêm N${activeIvAb.days} (chuyển uống)` : (abStats.length > 0 ? ` · KS uống N${abStats[0].days}` : '');
+          return { verdict: 'consider', badge: 'Cân nhắc RV', reason: `Hết sốt ~${afebrileHours}h${abPart}` };
+        }
+        if (afebrileHours !== null && afebrileHours >= 24 && hasRecoveryNote) {
+          const abPart = activeIvAb ? ` · KS tiêm N${activeIvAb.days} (chuyển uống)` : '';
+          return { verdict: 'consider', badge: 'Cân nhắc RV', reason: `Hết sốt ~${afebrileHours}h · Lâm sàng ổn${abPart}` };
+        }
+        if (neverHadFever && days.length >= 2 && hasRecoveryNote) {
+          const abPart = activeIvAb ? ` · KS tiêm N${activeIvAb.days} (chuyển uống)` : '';
+          return { verdict: 'consider', badge: 'Cân nhắc RV', reason: `Không sốt · Lâm sàng ổn định${abPart}` };
+        }
+        return { verdict: 'not_ready', badge: '', reason: '' };
+      }
+
+      function computeClinicalFluctuations(patient) {
+        const signals = [];
+        const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+        const hctSeries = [];
+        const pltSeries = [];
+        days.forEach((d) => {
+          if (d.labSamples && d.labSamples.length > 0) {
+            d.labSamples.forEach((s) => {
+              if (s.labs && s.labs.hct !== undefined) hctSeries.push(Number(s.labs.hct));
+              if (s.labs && s.labs.plt !== undefined) pltSeries.push(Number(s.labs.plt));
+            });
+          } else if (d.labs) {
+            if (d.labs.hct !== undefined) hctSeries.push(Number(d.labs.hct));
+            if (d.labs.plt !== undefined) pltSeries.push(Number(d.labs.plt));
+          }
+        });
+
+        // 1. Hct rise > 10% vs baseline/first
+        if (hctSeries.length > 0) {
+          const latestHct = hctSeries[hctSeries.length - 1];
+          const baseHct = typeof getEffectiveBaselineHct === 'function' ? getEffectiveBaselineHct(patient) : (hctSeries.length >= 2 ? hctSeries[0] : null);
+          if (baseHct && baseHct > 0 && latestHct > baseHct) {
+            const pct = Math.round(((latestHct - baseHct) / baseHct) * 100);
+            if (pct > 10) {
+              signals.push({
+                label: `Hct +${pct}%`,
+                detail: `${baseHct}→${latestHct}%`,
+                cls: pct >= 20 ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-amber-50 text-amber-800 border-amber-200',
+                score: pct >= 20 ? 6 : 4
+              });
+            }
+          }
+        }
+
+        // 2. PLT drop >= 25% vs previous OR PLT < 100
+        if (pltSeries.length > 0) {
+          const latestPlt = pltSeries[pltSeries.length - 1];
+          const prevPlt = pltSeries.length >= 2 ? pltSeries[pltSeries.length - 2] : null;
+          if (prevPlt && prevPlt > 0 && latestPlt < prevPlt) {
+            const dropPct = Math.round(((prevPlt - latestPlt) / prevPlt) * 100);
+            if (dropPct >= 25) {
+              signals.push({
+                label: `PLT -${dropPct}%`,
+                detail: `${prevPlt}→${latestPlt}`,
+                cls: latestPlt < 50 ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-rose-50 text-rose-700 border-rose-200',
+                score: latestPlt < 50 ? 6 : 4
+              });
+            } else if (latestPlt < 100) {
+              signals.push({
+                label: `PLT ${latestPlt}`,
+                detail: 'Tiểu cầu < 100',
+                cls: latestPlt < 50 ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-rose-50 text-rose-700 border-rose-200',
+                score: latestPlt < 50 ? 5 : 3
+              });
+            }
+          } else if (latestPlt < 100) {
+            signals.push({
+              label: `PLT ${latestPlt}`,
+              detail: 'Tiểu cầu < 100',
+              cls: latestPlt < 50 ? 'bg-rose-100 text-rose-800 border-rose-300' : 'bg-rose-50 text-rose-700 border-rose-200',
+              score: latestPlt < 50 ? 5 : 3
+            });
+          }
+        }
+
+        // 3. Long fever >= 5N & Long Abx >= 5N
+        const fl = getClinicalAlertFlags(patient);
+        if (fl.longFever) {
+          signals.push({
+            label: `Sốt N${fl.feverDay}`,
+            detail: 'Sốt kéo dài ≥5N',
+            cls: 'bg-orange-50 text-orange-800 border-orange-200',
+            score: 3
+          });
+        }
+        if (fl.longAbx) {
+          signals.push({
+            label: `KS N${fl.maxAbxDay}`,
+            detail: 'Đánh giá lại KS',
+            cls: fl.isAbx7Plus ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-800 border-amber-200',
+            score: fl.isAbx7Plus ? 3 : 2
+          });
+        }
+
+        signals.sort((a, b) => b.score - a.score);
+        return { signals, topScore: signals.length > 0 ? signals[0].score : 0 };
+      }
+
       function renderWardDashboardHtml() {
         const allPts = state.patients || [];
         const pts = getScopedPatients();
@@ -8377,9 +8651,10 @@
         let longAbxCount = 0;
         let staleCount = 0;
 
-        const priorityRows = [];
-        const sxhRows = [];
         const staleRows = [];
+        const fluctRows = [];
+        const afebrile24Rows = [];
+        const dischargeRows = [];
         const pendingHandoffs = [];
         const roomMap = new Map();
 
@@ -8416,8 +8691,6 @@
           if (isStale) staleCount++;
           if (fl.longFever || fl.longAbx || isStale) alertCount++;
 
-          const badge = getPatientTopPriorityBadge(p);
-          const liveSummary = getPatientLiveSummaryLine(p);
           const notes = Array.isArray(p.handoffNotes) && p.handoffNotes.length > 0
             ? p.handoffNotes
             : (p.handoffNote && p.handoffNote.trim()
@@ -8425,15 +8698,51 @@
                 : []);
           notes.forEach((n) => pendingHandoffs.push({ patient: p, note: n }));
 
-          const rowObj = { p, badge, dengueDay, fl, isStale, liveSummary, noteText: notes.length > 0 ? notes[0].text : '' };
-          if (badge.score > 0 || notes.length > 0) priorityRows.push(rowObj);
-          if (p.isDengue) sxhRows.push(rowObj);
-          if (isStale) staleRows.push(rowObj);
+          if (isStale) {
+            staleRows.push({ p, lastIngestAt: p.lastIngestAt || 0 });
+          }
+
+          const fluct = computeClinicalFluctuations(p);
+          if (fluct.signals.length > 0) {
+            fluctRows.push({ p, signals: fluct.signals, topScore: fluct.topScore });
+          }
+
+          const afebInfo = getAfebrileHours(p);
+          if (!afebInfo.latestHasFever && afebInfo.hours !== null && afebInfo.hours >= 24) {
+            afebrile24Rows.push({ p, hours: afebInfo.hours, dengueDay });
+          }
+
+          if (p.isDengue) {
+            const dcSxh = evaluateDengueDischarge(p);
+            if (dcSxh && dcSxh.verdict === 'ready') {
+              dischargeRows.push({
+                p,
+                kind: 'sxh_ready',
+                badge: 'Đủ ĐK RV · SXH',
+                badgeCls: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                reason: 'Đạt tiêu chuẩn ra viện SXH (QĐ 3848)',
+                rank: 3
+              });
+            }
+          } else {
+            const dcNon = evaluateNonDengueDischarge(p);
+            if (dcNon.verdict === 'planned' || dcNon.verdict === 'consider') {
+              dischargeRows.push({
+                p,
+                kind: dcNon.verdict,
+                badge: dcNon.badge,
+                badgeCls: dcNon.verdict === 'planned' ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-teal-50 text-[#0F766E] border-teal-200',
+                reason: dcNon.reason,
+                rank: dcNon.verdict === 'planned' ? 2 : 1
+              });
+            }
+          }
         });
 
-        priorityRows.sort((a, b) => b.badge.score - a.badge.score || compareRoomsAsc(a.p.room, b.p.room));
-        sxhRows.sort((a, b) => (b.dengueDay || 0) - (a.dengueDay || 0) || compareRoomsAsc(a.p.room, b.p.room));
-        staleRows.sort((a, b) => (a.p.lastIngestAt || 0) - (b.p.lastIngestAt || 0));
+        staleRows.sort((a, b) => a.lastIngestAt - b.lastIngestAt || compareRoomsAsc(a.p.room, b.p.room));
+        fluctRows.sort((a, b) => b.topScore - a.topScore || compareRoomsAsc(a.p.room, b.p.room));
+        afebrile24Rows.sort((a, b) => b.hours - a.hours || compareRoomsAsc(a.p.room, b.p.room));
+        dischargeRows.sort((a, b) => b.rank - a.rank || compareRoomsAsc(a.p.room, b.p.room));
         pendingHandoffs.sort((a, b) => compareRoomsAsc(a.patient.room, b.patient.room) || (b.note.at || 0) - (a.note.at || 0));
         const roomsSorted = Array.from(roomMap.values()).sort((a, b) => compareRoomsAsc(a.room, b.room));
 
@@ -8450,49 +8759,90 @@
           </div>
         `;
 
-        const activeTab = state.dashTableTab || 'priority';
-        const tableRows = activeTab === 'sxh' ? sxhRows : (activeTab === 'stale' ? staleRows : priorityRows);
-        const fmtUpdatedShort = (ts) => {
-          if (!ts) return '<span class="text-rose-600 font-semibold">Chưa nạp</span>';
-          const hrs = (Date.now() - ts) / 3600000;
-          const dt = new Date(ts);
-          const sameDay = dt.toDateString() === now.toDateString();
-          const txt = sameDay ? `${pad(dt.getHours())}:${pad(dt.getMinutes())}` : `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}`;
-          return `<span class="tabular-nums ${hrs >= 24 ? 'text-rose-600 font-bold' : 'text-slate-500'}">${txt}</span>`;
+        const validTabs = ['stale', 'fluct', 'afebrile24', 'discharge'];
+        const activeTab = validTabs.includes(state.dashTableTab) ? state.dashTableTab : (staleRows.length > 0 ? 'stale' : (fluctRows.length > 0 ? 'fluct' : (afebrile24Rows.length > 0 ? 'afebrile24' : 'discharge')));
+        const fmtStaleAge = (ts) => {
+          if (!ts) return 'Chưa nạp';
+          const hrs = Math.floor((Date.now() - ts) / 3600000);
+          if (hrs < 48) return `${hrs}h trước`;
+          return `${Math.floor(hrs / 24)} ngày trước`;
         };
 
-        const desktopTableBodyHtml = tableRows.length === 0
-          ? `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">Không có bệnh nhân nào trong nhóm này.</td></tr>`
-          : tableRows.slice(0, 15).map(({ p, badge, liveSummary, noteText }) => `
-              <tr class="hover:bg-slate-50/90 transition group border-b border-slate-100 last:border-b-0">
-                <td class="px-3 py-2 align-middle">
-                  <button type="button" data-dash-open-patient="${escapeHtml(p.id)}" class="flex items-center gap-2 text-left min-w-0">
-                    <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-bold tabular-nums shrink-0">${escapeHtml(p.room || '—')}</span>
-                    <div class="min-w-0">
-                      <div class="text-xs font-bold text-slate-900 group-hover:text-[#0F766E] truncate max-w-[155px]">${escapeHtml(maskName(p.name))}</div>
-                      <div class="text-[10px] text-slate-400">${escapeHtml(p.age || '')}</div>
+        const staleListHtml = staleRows.length === 0
+          ? `<div class="px-3.5 py-7 text-center text-xs text-slate-400">Tất cả hồ sơ đã được cập nhật trong 24h qua.</div>`
+          : staleRows.map(({ p, lastIngestAt }) => `
+              <div class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50/90 transition group">
+                <button type="button" data-dash-open-patient="${escapeHtml(p.id)}" class="flex items-center gap-2 min-w-0 flex-1 text-left">
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 text-[10px] font-bold tabular-nums shrink-0">${escapeHtml(p.room || '—')}</span>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-bold text-slate-900 group-hover:text-[#0F766E] truncate">${escapeHtml(maskName(p.name))}</div>
+                    <div class="text-[10px] font-medium text-rose-600 tabular-nums">${escapeHtml(fmtStaleAge(lastIngestAt))}</div>
+                  </div>
+                </button>
+                <button type="button" data-dash-ingest-patient="${escapeHtml(p.id)}" title="Nạp diễn biến / CLS nhanh"
+                  class="shrink-0 inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-teal-50 text-[#0F766E] border border-teal-200 hover:bg-[#0F766E] hover:text-white transition">
+                  <i data-lucide="file-plus-2" class="w-3 h-3"></i>
+                  <span>Nạp</span>
+                </button>
+              </div>
+            `).join('');
+
+        const fluctListHtml = fluctRows.length === 0
+          ? `<div class="px-3.5 py-7 text-center text-xs text-slate-400">Chưa ghi nhận biến động CLS / lâm sàng cần cảnh báo.</div>`
+          : fluctRows.map(({ p, signals }) => `
+              <div class="px-3 py-2 flex items-center justify-between gap-2 hover:bg-slate-50/90 transition group">
+                <button type="button" data-dash-open-patient="${escapeHtml(p.id)}" class="min-w-0 flex-1 text-left space-y-1">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 text-[10px] font-bold tabular-nums shrink-0">${escapeHtml(p.room || '—')}</span>
+                    <span class="text-xs font-bold text-slate-900 group-hover:text-[#0F766E] truncate">${escapeHtml(maskName(p.name))}</span>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1">
+                    ${signals.slice(0, 3).map((s) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[10px] font-bold tabular-nums ${s.cls}" title="${escapeHtml(s.detail)}">${escapeHtml(s.label)}</span>`).join('')}
+                  </div>
+                </button>
+                <button type="button" data-dash-ingest-patient="${escapeHtml(p.id)}" title="Nạp diễn biến / CLS nhanh"
+                  class="shrink-0 p-1.5 rounded-md text-slate-400 hover:text-[#0F766E] hover:bg-teal-50 transition">
+                  <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            `).join('');
+
+        const afebrile24ListHtml = afebrile24Rows.length === 0
+          ? `<div class="px-3.5 py-7 text-center text-xs text-slate-400">Chưa có ca nào ghi nhận hết sốt ≥ 24h.</div>`
+          : afebrile24Rows.map(({ p, hours, dengueDay }) => {
+              const is48 = hours >= 48;
+              const abStats = computeAntibioticStats(p).filter((a) => a.isActive);
+              const abHint = abStats.length > 0 ? ` · KS N${abStats.sort((a, b) => b.days - a.days)[0].days}` : '';
+              const sxhHint = p.isDengue ? `SXH${dengueDay ? ` N${dengueDay}` : ''}` : (p.diagnosis || 'Chưa ghi chẩn đoán');
+              return `
+                <button type="button" data-dash-open-patient="${escapeHtml(p.id)}"
+                  class="w-full px-3 py-2 text-left hover:bg-slate-50/90 transition group flex flex-col gap-1">
+                  <div class="flex items-center justify-between gap-1.5">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 text-[10px] font-bold tabular-nums shrink-0">${escapeHtml(p.room || '—')}</span>
+                      <span class="text-xs font-bold text-slate-900 group-hover:text-[#0F766E] truncate">${escapeHtml(maskName(p.name))}</span>
                     </div>
-                  </button>
-                </td>
-                <td class="px-2.5 py-2 align-middle">
-                  <div class="flex items-center gap-1.5">
-                    ${badge.label ? `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 tabular-nums ${badge.pillCls}">${escapeHtml(badge.label)}</span>` : ''}
-                    <span class="text-xs text-slate-700 truncate max-w-[180px]" title="${escapeHtml(p.diagnosis || '')}">${escapeHtml(p.diagnosis || 'Chưa ghi chẩn đoán')}</span>
+                    <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 tabular-nums ${is48 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-sky-50 text-sky-700 border-sky-200'}">Hết sốt ~${hours}h</span>
                   </div>
-                </td>
-                <td class="px-2.5 py-2 align-middle text-[11px] font-medium text-slate-700 tabular-nums whitespace-nowrap">${escapeHtml(liveSummary)}</td>
-                <td class="px-2.5 py-2 align-middle text-[11px] text-amber-800 max-w-[130px] truncate" title="${escapeHtml(noteText)}">${noteText ? escapeHtml(noteText) : '<span class="text-slate-300">—</span>'}</td>
-                <td class="px-3 py-2 align-middle text-right whitespace-nowrap">
-                  <div class="inline-flex items-center gap-2">
-                    <span class="text-[11px]">${fmtUpdatedShort(p.lastIngestAt)}</span>
-                    <button type="button" data-dash-ingest-patient="${escapeHtml(p.id)}" title="Nạp diễn biến / CLS nhanh"
-                      class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-teal-50 text-[#0F766E] border border-teal-200 hover:bg-[#0F766E] hover:text-white transition">
-                      <i data-lucide="file-plus-2" class="w-3 h-3"></i>
-                      <span>Nạp</span>
-                    </button>
+                  <div class="text-[11px] text-slate-500 truncate">${escapeHtml(sxhHint + abHint)}</div>
+                </button>
+              `;
+            }).join('');
+
+        const dischargeListHtml = dischargeRows.length === 0
+          ? `<div class="px-3.5 py-7 text-center text-xs text-slate-400">Chưa có ca đủ điều kiện hoặc dự kiến ra viện hôm nay.</div>`
+          : dischargeRows.map(({ p, badge, badgeCls, reason }) => `
+              <button type="button" data-dash-open-patient="${escapeHtml(p.id)}"
+                class="w-full px-3 py-2 text-left hover:bg-slate-50/90 transition group flex flex-col gap-1">
+                <div class="flex items-center justify-between gap-1.5">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 text-[10px] font-bold tabular-nums shrink-0">${escapeHtml(p.room || '—')}</span>
+                    <span class="text-xs font-bold text-slate-900 group-hover:text-[#0F766E] truncate">${escapeHtml(maskName(p.name))}</span>
                   </div>
-                </td>
-              </tr>
+                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 ${badgeCls}">${escapeHtml(badge)}</span>
+                </div>
+                <div class="text-[11px] text-slate-500 truncate">${escapeHtml(reason)}</div>
+              </button>
             `).join('');
 
         const handoffRowsHtml = pendingHandoffs.length === 0
@@ -8554,28 +8904,17 @@
           `;
         };
 
-        const mTab = state.mobileActionTab || 'priority';
-        const mobilePriorityHtml = priorityRows.length === 0
-          ? `<div class="px-3.5 py-6 text-center text-xs text-slate-400">Chưa có ca ưu tiên đặc biệt.</div>`
-          : priorityRows.slice(0, 8).map(({ p, badge, liveSummary }) => `
-              <button type="button" data-dash-open-patient="${escapeHtml(p.id)}"
-                class="w-full px-3 py-2.5 text-left hover:bg-slate-50 transition border-l-[3px] ${badge.borderCls} flex flex-col gap-0.5">
-                <div class="flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-bold tabular-nums shrink-0">${escapeHtml(p.room || '—')}</span>
-                    <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(maskName(p.name))}</span>
-                  </div>
-                  ${badge.label ? `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 tabular-nums ${badge.pillCls}">${escapeHtml(badge.label)}</span>` : ''}
-                </div>
-                <div class="text-[11px] text-slate-500 truncate tabular-nums">${escapeHtml(liveSummary)}</div>
-              </button>
-            `).join('');
+        const validMobileTabs = ['stale', 'fluct', 'afebrile24', 'discharge', 'handoff'];
+        const mTab = validMobileTabs.includes(state.mobileActionTab) ? state.mobileActionTab : (staleRows.length > 0 ? 'stale' : (fluctRows.length > 0 ? 'fluct' : 'handoff'));
+        const mobileActiveBodyHtml = mTab === 'handoff'
+          ? handoffRowsHtml
+          : (mTab === 'fluct' ? fluctListHtml : (mTab === 'afebrile24' ? afebrile24ListHtml : (mTab === 'discharge' ? dischargeListHtml : staleListHtml)));
 
         return `
           <!-- ================= DESKTOP 3-ZONE COMMAND CENTER (>= 1024px) ================= -->
-          <div class="hidden lg:grid lg:grid-cols-12 gap-3.5 lg:h-full animate-fade-in">
+          <div class="hidden lg:grid lg:grid-cols-12 gap-3.5 lg:h-full lg:min-h-0 animate-fade-in">
             <!-- Zone 2 — Center (Clinical & Room Map, independent scroll) -->
-            <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5 lg:h-full lg:overflow-y-auto custom-scroll pr-0.5">
+            <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5 lg:h-full lg:min-h-0 lg:overflow-y-auto custom-scroll pr-0.5">
               <!-- Clean Top Control Strip -->
               <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
                 <div class="flex items-center gap-3 min-w-0">
@@ -8646,39 +8985,91 @@
                 </button>
               </div>
 
-              <!-- 5-Column Clinical Table with 3 Tabs -->
-              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shrink-0">
-                <div class="px-3.5 py-2 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
-                  <div class="flex items-center gap-1">
-                    <button type="button" data-dash-table-tab="priority"
-                      class="px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'priority' ? 'bg-white text-[#0F766E] border border-slate-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
-                      Ưu tiên khám (${priorityRows.length})
-                    </button>
-                    <button type="button" data-dash-table-tab="sxh"
-                      class="px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'sxh' ? 'bg-white text-rose-700 border border-rose-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
-                      Toàn bộ SXH (${sxhRows.length})
-                    </button>
-                    <button type="button" data-dash-table-tab="stale"
-                      class="px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'stale' ? 'bg-white text-amber-800 border border-amber-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
-                      Chưa nạp &gt;24h (${staleRows.length})
-                    </button>
+              <!-- Clinical Action Inbox (Hướng B): 2x2 Grid on >=1536px, 4-Tab Wide Card on Laptop 1024-1535px -->
+              <div class="hidden 2xl:grid 2xl:grid-cols-2 gap-3 shrink-0">
+                <!-- Box 1: Cần nạp HIS hôm nay -->
+                <div class="bg-white rounded-xl border border-slate-200 flex flex-col overflow-hidden">
+                  <div class="px-3 py-2 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 min-w-0">
+                      <i data-lucide="clock" class="w-3.5 h-3.5 text-[#0F766E] shrink-0"></i>
+                      <span class="truncate">Cần nạp HIS hôm nay</span>
+                    </div>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${staleRows.length > 0 ? 'bg-teal-100 text-[#0F766E]' : 'bg-slate-100 text-slate-500'}">${staleRows.length}</span>
+                  </div>
+                  <div class="divide-y divide-slate-100 max-h-[240px] overflow-y-auto custom-scroll">
+                    ${staleListHtml}
                   </div>
                 </div>
-                <div class="overflow-x-auto">
-                  <table class="w-full text-left border-collapse">
-                    <thead>
-                      <tr class="border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-white">
-                        <th class="px-3 py-2">Phòng &amp; BN</th>
-                        <th class="px-2.5 py-2">Ngày / Chẩn đoán</th>
-                        <th class="px-2.5 py-2">Chỉ số sống</th>
-                        <th class="px-2.5 py-2">Lưu ý</th>
-                        <th class="px-3 py-2 text-right">Cập nhật</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      ${desktopTableBodyHtml}
-                    </tbody>
-                  </table>
+
+                <!-- Box 2: Biến động lâm sàng / CLS -->
+                <div class="bg-white rounded-xl border border-slate-200 flex flex-col overflow-hidden">
+                  <div class="px-3 py-2 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 min-w-0">
+                      <i data-lucide="activity" class="w-3.5 h-3.5 text-rose-600 shrink-0"></i>
+                      <span class="truncate">Biến động CLS / LS</span>
+                    </div>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${fluctRows.length > 0 ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-500'}">${fluctRows.length}</span>
+                  </div>
+                  <div class="divide-y divide-slate-100 max-h-[240px] overflow-y-auto custom-scroll">
+                    ${fluctListHtml}
+                  </div>
+                </div>
+
+                <!-- Box 3: Hết sốt ≥ 24h -->
+                <div class="bg-white rounded-xl border border-slate-200 flex flex-col overflow-hidden">
+                  <div class="px-3 py-2 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 min-w-0">
+                      <i data-lucide="thermometer-snowflake" class="w-3.5 h-3.5 text-sky-600 shrink-0"></i>
+                      <span class="truncate">Hết sốt ≥ 24h</span>
+                    </div>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${afebrile24Rows.length > 0 ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-500'}">${afebrile24Rows.length}</span>
+                  </div>
+                  <div class="divide-y divide-slate-100 max-h-[240px] overflow-y-auto custom-scroll">
+                    ${afebrile24ListHtml}
+                  </div>
+                </div>
+
+                <!-- Box 4: Sẵn sàng / Dự kiến Ra viện -->
+                <div class="bg-white rounded-xl border border-slate-200 flex flex-col overflow-hidden">
+                  <div class="px-3 py-2 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800 min-w-0">
+                      <i data-lucide="log-out" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i>
+                      <span class="truncate">Dự kiến Ra viện</span>
+                    </div>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${dischargeRows.length > 0 ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-500'}">${dischargeRows.length}</span>
+                  </div>
+                  <div class="divide-y divide-slate-100 max-h-[240px] overflow-y-auto custom-scroll">
+                    ${dischargeListHtml}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Laptop Adaptive View (1024-1535px): 1 Wide Card with 4 Decision Tabs -->
+              <div class="2xl:hidden bg-white rounded-xl border border-slate-200 overflow-hidden shrink-0">
+                <div class="px-3 py-2 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center gap-1">
+                  <button type="button" data-dash-table-tab="stale"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'stale' ? 'bg-white text-[#0F766E] border border-teal-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
+                    <i data-lucide="clock" class="w-3.5 h-3.5"></i>
+                    <span>Cần nạp HIS (${staleRows.length})</span>
+                  </button>
+                  <button type="button" data-dash-table-tab="fluct"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'fluct' ? 'bg-white text-rose-700 border border-rose-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
+                    <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+                    <span>Biến động CLS/LS (${fluctRows.length})</span>
+                  </button>
+                  <button type="button" data-dash-table-tab="afebrile24"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'afebrile24' ? 'bg-white text-sky-700 border border-sky-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
+                    <i data-lucide="thermometer-snowflake" class="w-3.5 h-3.5"></i>
+                    <span>Hết sốt ≥ 24h (${afebrile24Rows.length})</span>
+                  </button>
+                  <button type="button" data-dash-table-tab="discharge"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'discharge' ? 'bg-white text-emerald-700 border border-emerald-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    <span>Dự kiến Ra viện (${dischargeRows.length})</span>
+                  </button>
+                </div>
+                <div class="divide-y divide-slate-100 max-h-[300px] overflow-y-auto custom-scroll">
+                  ${activeTab === 'fluct' ? fluctListHtml : (activeTab === 'afebrile24' ? afebrile24ListHtml : (activeTab === 'discharge' ? dischargeListHtml : staleListHtml))}
                 </div>
               </div>
 
@@ -8702,7 +9093,7 @@
             </div>
 
             <!-- Zone 3 — Right Column (Live Handoffs & Shift Notebook) -->
-            <div class="lg:col-span-5 xl:col-span-4 flex flex-col gap-3.5 lg:h-full lg:overflow-hidden">
+            <div class="lg:col-span-5 xl:col-span-4 flex flex-col gap-3.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
               <!-- Top Half: Pending Ward Handoff Notes -->
               <div class="bg-white rounded-xl border border-slate-200 flex flex-col overflow-hidden flex-1 min-h-[180px]">
                 <div class="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
@@ -8741,9 +9132,14 @@
 
           <!-- ================= MOBILE-FIRST OVERVIEW (< 1024px) ================= -->
           <div class="lg:hidden space-y-3 animate-fade-in">
-            <!-- 1. Scope Toggle -->
+            <!-- 1. Scope Toggle + Quick Export SXH -->
             <div class="flex items-center justify-between gap-2">
-              ${scopeToggleHtml('w-full grid grid-cols-2')}
+              ${scopeToggleHtml('flex-1 grid grid-cols-2')}
+              <button type="button" data-dash-action="export-sxh" title="Xuất danh sách SXH theo mẫu"
+                class="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-rose-200 bg-rose-50/80 text-rose-700 hover:bg-rose-100 transition">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-rose-600"></i>
+                <span>Xuất SXH</span>
+              </button>
             </div>
 
             <!-- 2. Compact 1-Row 4-Col KPI Strip (~68px) -->
@@ -8766,20 +9162,32 @@
               </button>
             </div>
 
-            <!-- 3. Single Action Hub Card with 2 Sub-Tabs -->
+            <!-- 3. Action Hub Card with 4 Decision Sub-Tabs -->
             <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
-              <div class="grid grid-cols-2 border-b border-slate-100 bg-slate-50/70 p-1 gap-1">
-                <button type="button" data-dash-mobile-tab="priority"
-                  class="py-1.5 rounded-lg text-xs font-bold transition tabular-nums ${mTab === 'priority' ? 'bg-white text-[#0F766E] shadow-2xs border border-slate-200/80' : 'text-slate-600'}">
-                  Cần khám trước (${priorityRows.length})
+              <div class="flex items-center gap-1 overflow-x-auto no-scrollbar border-b border-slate-100 bg-slate-50/70 p-1">
+                <button type="button" data-dash-mobile-tab="stale"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition shrink-0 tabular-nums ${mTab === 'stale' ? 'bg-white text-[#0F766E] shadow-2xs border border-teal-200/80' : 'text-slate-600'}">
+                  Cần nạp (${staleRows.length})
+                </button>
+                <button type="button" data-dash-mobile-tab="fluct"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition shrink-0 tabular-nums ${mTab === 'fluct' ? 'bg-white text-rose-700 shadow-2xs border border-rose-200/80' : 'text-slate-600'}">
+                  Biến động (${fluctRows.length})
+                </button>
+                <button type="button" data-dash-mobile-tab="afebrile24"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition shrink-0 tabular-nums ${mTab === 'afebrile24' ? 'bg-white text-sky-700 shadow-2xs border border-sky-200/80' : 'text-slate-600'}">
+                  Hết sốt ≥24h (${afebrile24Rows.length})
+                </button>
+                <button type="button" data-dash-mobile-tab="discharge"
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition shrink-0 tabular-nums ${mTab === 'discharge' ? 'bg-white text-emerald-700 shadow-2xs border border-emerald-200/80' : 'text-slate-600'}">
+                  Ra viện (${dischargeRows.length})
                 </button>
                 <button type="button" data-dash-mobile-tab="handoff"
-                  class="py-1.5 rounded-lg text-xs font-bold transition tabular-nums ${mTab === 'handoff' ? 'bg-white text-amber-800 shadow-2xs border border-amber-200/80' : 'text-slate-600'}">
+                  class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition shrink-0 tabular-nums ${mTab === 'handoff' ? 'bg-white text-amber-800 shadow-2xs border border-amber-200/80' : 'text-slate-600'}">
                   Bàn giao (${pendingHandoffs.length})
                 </button>
               </div>
               <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto custom-scroll">
-                ${mTab === 'handoff' ? handoffRowsHtml : mobilePriorityHtml}
+                ${mobileActiveBodyHtml}
               </div>
             </div>
 
@@ -11699,7 +12107,7 @@
           return;
         }
         if (e.target.closest('[data-dash-action="export-sxh"]')) {
-          document.getElementById('btn-open-sxh-export')?.click();
+          openSxhExportModal();
           return;
         }
         if (e.target.closest('[data-dash-action="open-shift"]')) {
@@ -13728,11 +14136,6 @@
           if (banner) banner.classList.remove('hidden');
           const topHeader = document.querySelector('header');
           if (topHeader) topHeader.style.top = '36px';
-          const mainEl = document.querySelector('main');
-          if (mainEl) {
-            mainEl.classList.remove('lg:h-[calc(100vh-56px)]');
-            mainEl.classList.add('lg:h-[calc(100vh-92px)]');
-          }
           if (toggleBtn) {
             toggleBtn.textContent = 'Quay lại Môi trường Thật';
             toggleBtn.className = 'shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-900 shadow-xs transition';
