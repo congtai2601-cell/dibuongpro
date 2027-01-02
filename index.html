@@ -34,7 +34,7 @@
     }
     @keyframes fadeSlideIn {
       from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
+      to { opacity: 1; transform: none; }
     }
     .animate-fade-in {
       animation: fadeSlideIn 0.2s ease-out forwards;
@@ -127,6 +127,8 @@
       padding: 8px 10px;
       text-align: center;
     }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     @media print {
       body.printing-patient > *:not(#patient-print-sheet) {
         display: none !important;
@@ -150,7 +152,7 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col overflow-x-clip">
+<body class="min-h-screen flex flex-col overflow-x-clip bg-[#F8FAFC] text-slate-900">
 
   <!-- Test Environment Banner (Sandbox Mode — Never touches real Google Sheet) -->
   <div id="test-env-banner" class="hidden sticky top-0 z-40 bg-amber-500 text-amber-950 px-3 sm:px-5 py-1.5 border-b border-amber-600 shadow-xs">
@@ -166,111 +168,140 @@
     </div>
   </div>
 
-  <!-- Top App Bar -->
-  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 px-3 sm:px-5 py-2.5">
-    <div class="max-w-7xl mx-auto flex items-center justify-between gap-2">
+  <!-- Top App Bar (Clinical Calm: 48px slim on Mobile, Clean Command Bar on Desktop) -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/90 px-3 sm:px-5 h-12 lg:h-14 flex items-center">
+    <div class="max-w-[1600px] w-full mx-auto flex items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
-        <div class="w-9 h-9 rounded-xl bg-teal-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-          <i data-lucide="stethoscope" class="w-5 h-5"></i>
-        </div>
-        <div class="min-w-0">
-          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight truncate">Đi Buồng Pro</h1>
-        </div>
+        <button id="btn-go-dashboard" type="button" title="Về Màn hình chính (Tổng quan đi buồng) [Esc]"
+          class="flex items-center gap-2 min-w-0 text-left group rounded-lg pr-1.5 hover:bg-slate-50 transition">
+          <div class="w-8 h-8 rounded-lg bg-[#0F766E] group-hover:bg-teal-800 text-white flex items-center justify-center shrink-0 transition">
+            <i data-lucide="stethoscope" class="w-4 h-4"></i>
+          </div>
+          <div class="min-w-0 flex items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight truncate tracking-tight">Đi Buồng Pro</h1>
+            <span id="header-short-date" class="lg:hidden text-[11px] font-semibold text-slate-500 tabular-nums px-1.5 py-0.5 rounded bg-slate-100"></span>
+          </div>
+        </button>
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button id="btn-open-sync" type="button" title="Đồng bộ tự động Máy tính ↔ iPhone (không cần PIN)"
-          class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
+        <button id="btn-open-sync" type="button" title="Đồng bộ tự động Máy tính ↔ iPhone"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition">
           <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-slate-300 shrink-0"></span>
-          <i data-lucide="cloud" class="w-4 h-4"></i>
-          <span id="sync-btn-label" class="hidden sm:inline">Đồng bộ</span>
+          <i data-lucide="cloud" class="w-3.5 h-3.5 text-slate-500"></i>
+          <span id="sync-btn-label" class="text-[11px] sm:text-xs">Đồng bộ</span>
         </button>
 
-        <button id="btn-open-shift-modal" type="button" title="Sổ tay Tua trực &amp; Bệnh nhân đang theo dõi trực (đồng bộ Cloud)"
-          class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition">
-          <i data-lucide="moon" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">Sổ trực</span>
-          <span id="shift-header-badge" class="hidden px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold leading-none">0</span>
+        <button id="btn-open-shift-modal" type="button" title="Sổ tay Tua trực &amp; Bệnh nhân đang theo dõi trực"
+          class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/60 hover:text-indigo-800 transition">
+          <i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-600"></i>
+          <span>Sổ trực</span>
+          <span id="shift-header-badge" class="hidden px-1.5 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold leading-none tabular-nums">0</span>
         </button>
 
         <button id="btn-open-appendices" type="button" title="Tra cứu nhanh 10 Phụ lục SXH theo QĐ 3848/QĐ-BYT"
-          class="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-semibold border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
-          <i data-lucide="book-open-check" class="w-4 h-4"></i>
-          <span class="hidden sm:inline">Phụ lục BYT</span>
+          class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50/60 hover:text-rose-800 transition">
+          <i data-lucide="book-open-check" class="w-3.5 h-3.5 text-rose-600"></i>
+          <span>Phụ lục BYT</span>
         </button>
 
         <button id="btn-add-patient" type="button"
-          class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-teal-600 text-white hover:bg-teal-700 shadow-sm transition">
-          <i data-lucide="user-plus" class="w-4 h-4"></i>
+          class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0F766E] text-white hover:bg-teal-800 transition">
+          <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
           <span>Thêm BN</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- Main Workspace -->
-  <main class="flex-1 max-w-7xl w-full mx-auto flex flex-col lg:flex-row gap-4 p-3 sm:p-4 lg:p-5">
+  <!-- Main Workspace (Desktop 100vh 3-Zone Independent Scroll | Mobile Thumb-Zone) -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto flex flex-col lg:flex-row gap-3.5 p-3 sm:p-4 lg:h-[calc(100vh-56px)] lg:overflow-hidden pb-20 lg:pb-4">
 
-    <!-- Left Sidebar: Patient List -->
-    <aside id="patient-sidebar" class="w-full lg:w-80 xl:w-88 shrink-0 flex flex-col gap-3">
-      <!-- Search & Room Filter -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
+    <!-- Zone 1 — Left Column (340px on Desktop): Patient List -->
+    <aside id="patient-sidebar" class="w-full lg:w-[340px] shrink-0 flex flex-col bg-white rounded-xl border border-slate-200 overflow-hidden lg:h-full">
+      <!-- Search + Compact Filter Strip -->
+      <div class="p-2.5 border-b border-slate-100 space-y-2 shrink-0 bg-white">
         <div class="relative">
-          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <i data-lucide="search" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
           <input id="search-input" type="text" placeholder="Tìm tên BN, phòng, chẩn đoán..."
-            class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500 focus:bg-white transition">
+            class="w-full pl-8 pr-8 py-1.5 text-xs sm:text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 focus:border-[#0F766E] focus:bg-white transition">
+          <kbd class="hidden lg:inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold text-slate-400 bg-white border border-slate-200 rounded absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none">/</kbd>
         </div>
-        <div class="space-y-1.5">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-1.5 min-w-0">
-              <span class="text-[11px] font-semibold text-slate-600 truncate">Phòng tôi khám hôm nay</span>
-              <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-800 bg-amber-50 border border-amber-300 px-1.5 py-0.5 rounded-md shrink-0" title="Phòng có bệnh nhân Sốt xuất huyết đánh dấu màu vàng"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>SXH</span>
-            </div>
-            <button id="btn-toggle-room-collapse" type="button"
-              class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[11px] font-bold text-teal-700 bg-teal-50 border border-teal-200 hover:bg-teal-100 transition shrink-0">
-              <span id="label-room-collapse">Thu gọn ▲</span>
-            </button>
-          </div>
-          <div id="room-filter-bar" class="flex flex-wrap items-center gap-1.5">
-            <!-- Auto-wrapping room grid or collapsed 1-row selected rooms injected by JS -->
-          </div>
-        </div>
-      </div>
 
-      <!-- Patient Cards List -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-        <div class="px-3.5 py-2.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50/70">
-          <div class="flex items-center gap-1.5 min-w-0">
-            <span class="text-xs font-semibold uppercase tracking-wide text-slate-500 truncate">Danh sách đi buồng</span>
+        <!-- 1-Row Clinical Filter Strip (horizontal scroll on mobile, no emojis) -->
+        <div id="clinical-alert-filter-bar" class="flex items-center gap-1 overflow-x-auto no-scrollbar text-[11px] py-0.5">
+          <!-- Filter chips injected by JS -->
+        </div>
+
+        <!-- Active Room Filter Pill + Sort Controls -->
+        <div class="flex items-center justify-between gap-2 pt-0.5">
+          <div id="room-filter-bar" class="flex items-center gap-1 min-w-0 overflow-x-auto no-scrollbar">
+            <!-- Active room pill injected by JS -->
           </div>
           <div class="flex items-center gap-1 shrink-0">
-            <button id="btn-open-sxh-export" type="button" title="Xuất danh sách bệnh nhân Sốt xuất huyết ra trang tính Excel / Google Sheets"
-              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-bold border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 transition">
-              <i data-lucide="sheet" class="w-3 h-3"></i>
-              <span>Xuất SXH</span>
+            <button id="btn-open-sxh-export" type="button" title="Xuất danh sách SXH ra Excel"
+              class="lg:hidden inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 transition">
+              <i data-lucide="sheet" class="w-3 h-3 text-rose-600"></i>
+              <span>SXH</span>
             </button>
-            <button id="btn-cycle-patient-sort" type="button" title="Chạm để đổi kiểu sắp xếp: Mới nhất → Theo phòng → Lâu chưa nạp"
-              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-800 hover:border-teal-200 transition">
-              <i data-lucide="arrow-up-down" class="w-3 h-3 text-teal-600"></i>
+            <button id="btn-cycle-patient-sort" type="button" title="Đổi kiểu sắp xếp: Mới nhất → Theo phòng → Lâu chưa nạp"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition">
+              <i data-lucide="arrow-up-down" class="w-3 h-3 text-[#0F766E]"></i>
               <span id="label-patient-sort">Mới nhất</span>
             </button>
           </div>
         </div>
-        <div id="clinical-alert-filter-bar" class="px-3 py-1.5 border-b border-slate-100 bg-white flex flex-wrap items-center gap-1.5 text-[11px]">
-          <!-- Clinical alert filter chips injected by JS -->
-        </div>
-        <div id="patient-list" class="divide-y divide-slate-100 max-h-[68vh] overflow-y-auto custom-scroll">
-          <!-- Patient items injected by JS -->
-        </div>
+        <!-- Hidden legacy collapse toggle kept for zero-break compatibility -->
+        <button id="btn-toggle-room-collapse" type="button" class="hidden"><span id="label-room-collapse"></span></button>
+      </div>
+
+      <!-- 3-Line Standardized Patient Cards List -->
+      <div id="patient-list" class="divide-y divide-slate-100 flex-1 overflow-y-auto custom-scroll">
+        <!-- Patient items injected by JS -->
       </div>
     </aside>
 
-    <!-- Right Detail Pane: Ward-Round Patient Card -->
-    <section id="patient-detail-pane" class="flex-1 min-w-0 hidden lg:block">
+    <!-- Zone 2 + Zone 3 (Dashboard) OR Wide Patient Chart Pane -->
+    <section id="patient-detail-pane" class="flex-1 min-w-0 hidden lg:block lg:h-full lg:overflow-y-auto custom-scroll">
       <!-- Rendered dynamically by JS -->
     </section>
 
   </main>
+
+  <!-- Mobile Fixed Bottom Navigation Bar (5-Item Thumb Zone) -->
+  <nav id="mobile-bottom-nav" class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-2 pb-[max(0.35rem,env(safe-area-inset-bottom))] pt-1">
+    <div class="grid grid-cols-5 items-center gap-1 max-w-lg mx-auto">
+      <button id="btn-mobile-tab-dashboard" type="button"
+        class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10px] font-bold text-[#0F766E] transition">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <span>Tổng quan</span>
+      </button>
+      <button id="btn-mobile-tab-list" type="button"
+        class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10px] font-semibold text-slate-500 transition">
+        <i data-lucide="users" class="w-4 h-4"></i>
+        <span id="mobile-tab-list-label">Bệnh nhân</span>
+      </button>
+      <div class="flex items-center justify-center">
+        <button id="btn-mobile-add-patient" type="button" title="Tiếp nhận bệnh nhân mới"
+          class="w-11 h-11 -mt-4 rounded-full bg-[#0F766E] hover:bg-teal-800 text-white shadow-md flex items-center justify-center border-2 border-white transition active:scale-95">
+          <i data-lucide="plus" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <button id="btn-mobile-open-shift" type="button"
+        class="relative flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10px] font-semibold text-slate-500 hover:text-indigo-700 transition">
+        <span class="relative inline-flex">
+          <i data-lucide="moon" class="w-4 h-4"></i>
+          <span id="mobile-shift-badge" class="hidden absolute -top-1 -right-2 min-w-[14px] h-[14px] px-0.5 rounded-full bg-indigo-600 text-white text-[9px] font-bold leading-[14px] text-center tabular-nums">0</span>
+        </span>
+        <span>Sổ trực</span>
+      </button>
+      <button id="btn-mobile-open-appendices" type="button"
+        class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10px] font-semibold text-slate-500 hover:text-rose-700 transition">
+        <i data-lucide="book-open-check" class="w-4 h-4"></i>
+        <span>Phụ lục BYT</span>
+      </button>
+    </div>
+  </nav>
 
   <!-- Modal 1: Add / Edit Patient -->
   <div id="modal-patient" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-xs p-3 sm:p-4">
@@ -1372,60 +1403,212 @@
       ];
 
       const RED_FLAG_KEYWORDS = [
-        'sốt cao', 'co giật', 'li bì', 'lơ mơ', 'vật vã', 'rút lõm', 'tím tái', 'xuất huyết',
-        'chảy máu', 'đau bụng', 'nôn nhiều', 'nôn liên tục', 'mạch nhanh', 'huyết áp kẹt',
-        'tay chân lạnh', 'tiểu ít', 'vô niệu', 'khó thở', 'thở nhanh', 'suy hô hấp', 'tràn dịch'
+        'sốt cao', 'co giật', 'li bì', 'lơ mơ', 'vật vã', 'rút lõm', 'co kéo', 'gắng sức',
+        'giảm thông khí', 'thở rên', 'tím tái', 'tím môi', 'xuất huyết', 'chảy máu',
+        'đau bụng', 'nôn nhiều', 'nôn liên tục', 'bỏ bú', 'mất nước', 'mạch nhanh',
+        'huyết áp kẹt', 'tay chân lạnh', 'tiểu ít', 'vô niệu', 'khó thở', 'thở nhanh',
+        'suy hô hấp', 'tràn dịch'
       ];
 
       const LAB_DEFS = [
+        // Huyết học
         {
           key: 'wbc', label: 'WBC', unit: 'G/L',
-          regex: /(?:Số lượng bạch cầu\s*\(WBC\)|\bWBC\b|Bạch cầu|\bBC\b)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
-          ignoreRegex: /\bWBCP\b/i,
+          regex: /(?:Số lượng bạch cầu(?:\s*\(WBC\))?|\bWBC\b|Bạch cầu|\bBC\b)\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /\bWBCP\b|\(LEU\)|Leu\/[µμu]l|nước tiểu/i,
           isAbnormal: (v) => v > 15 || v < 4
         },
         {
           key: 'neu', label: 'NEU%', unit: '%',
-          regex: /(?:Đoạn trung tính\s*\(NEU%\)|\bNEU%|\bNEU\b|Bạch cầu đa nhân|ĐNTT)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*%?/i,
+          regex: /(?:Đoạn trung tính\s*\(NEU%\)|\bNEU%|\bNEU\b|Bạch cầu đa nhân|ĐNTT)\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)\s*%?/i,
           ignoreRegex: /#\s*NEUT\b/i,
           isAbnormal: (v) => v > 70
         },
         {
           key: 'lym', label: 'LYM%', unit: '%',
-          regex: /(?:Lymphocyte\s*\(LYM%\)|\bLYM%|\bLYM\b|\bLympho\b)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*%?/i,
+          regex: /(?:Lymphocyte\s*\(LYM%\)|\bLYM%|\bLYM\b|\bLympho\b)\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)\s*%?/i,
           ignoreRegex: /#\s*LYMPH\b/i,
           isAbnormal: (v) => v < 15 || v > 70
         },
         {
           key: 'hgb', label: 'HGB', unit: 'g/L',
-          regex: /(?:Huyết sắc tố\s*\(H[BG]{2}\)|\bHGB\b|\bHBG\b|\bHb\b)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
-          ignoreRegex: /Cellular\s+HGB/i,
+          regex: /(?:Huyết sắc tố\s*\(H[BG]{2}\)|\bHGB\b|\bHBG\b|\bHb\b)\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /Cellular\s+HGB|\(ERY\)|Ery\/[µμu]l/i,
           isAbnormal: (v) => v < 110
         },
         {
           key: 'hct', label: 'Hct', unit: '%',
-          regex: /(?:Hematocrit\s*\(HCT\)|\bHct\b|\bHematocrit\b)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*%?/i,
+          regex: /(?:Hematocrit\s*\(HCT\)|\bHct\b|\bHematocrit\b)\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)\s*%?/i,
           isAbnormal: (v) => v >= 42 || v < 30
         },
         {
           key: 'plt', label: 'PLT', unit: 'G/L',
-          regex: /(?:Số lượng tiểu cầu\s*\(PLT\)|\bPLT\b|Tiểu cầu|\bTC\b)\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          regex: /(?:Số lượng tiểu cầu(?:\s*\(PLT\))?|\bPLT\b|Tiểu cầu|\bTC\b)\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
           isAbnormal: (v) => v < 150
         },
+        // Chỉ số viêm
         {
           key: 'crp', label: 'CRP', unit: 'mg/L',
-          regex: /(?:(?:Định\s+lượng\s+|Phản\s+ứng\s+)?\bCRP\b)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          regex: /(?:(?:Định\s+lượng\s+|Phản\s+ứng\s+)?\bCRP\b)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
           isAbnormal: (v) => v > 10
         },
         {
+          key: 'pct', label: 'Procalcitonin', unit: 'ng/mL',
+          regex: /(?:(?:Định\s+lượng\s+)?(?:Procalcitonin|\bPCT\b))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /%|Plateletcrit/i,
+          isAbnormal: (v) => v >= 0.5
+        },
+        // Sinh hóa & Chức năng gan thận
+        {
           key: 'ast', label: 'AST', unit: 'U/L',
-          regex: /(?:(?:Đo\s+hoạt\s+độ\s+|Định\s+lượng\s+)?(?:\bAST\b|\bSGOT\b|\bGOT\b))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          regex: /(?:(?:Đo\s+hoạt\s+độ\s+|Định\s+lượng\s+)?(?:\bAST\b|\bSGOT\b|\bGOT\b))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
           isAbnormal: (v) => v > 50
         },
         {
           key: 'alt', label: 'ALT', unit: 'U/L',
-          regex: /(?:(?:Đo\s+hoạt\s+độ\s+|Định\s+lượng\s+)?(?:\bALT\b|\bSGPT\b|\bGPT\b))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          regex: /(?:(?:Đo\s+hoạt\s+độ\s+|Định\s+lượng\s+)?(?:\bALT\b|\bSGPT\b|\bGPT\b))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
           isAbnormal: (v) => v > 50
+        },
+        {
+          key: 'ggt', label: 'GGT', unit: 'U/L',
+          regex: /(?:(?:Đo\s+hoạt\s+độ\s+|Định\s+lượng\s+)?\bGGT\b)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v > 55
+        },
+        {
+          key: 'bili_t', label: 'Bilirubin TP', unit: 'µmol/L',
+          regex: /(?:Định\s+lượng\s+)?Bilirubin\s*(?:toàn\s*phần|TP)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v > 21
+        },
+        {
+          key: 'bili_d', label: 'Bilirubin TT', unit: 'µmol/L',
+          regex: /(?:Định\s+lượng\s+)?Bilirubin\s*(?:trực\s*tiếp|TT)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v > 7
+        },
+        {
+          key: 'bili_i', label: 'Bilirubin GT', unit: 'µmol/L',
+          regex: /(?:Định\s+lượng\s+)?Bilirubin\s*(?:gián\s*tiếp|GT)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v > 17
+        },
+        {
+          key: 'albumin', label: 'Albumin', unit: 'g/L',
+          regex: /(?:Định\s+lượng\s+)?Albumin(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /niệu|nước tiểu/i,
+          isAbnormal: (v) => v < 35
+        },
+        {
+          key: 'protein_t', label: 'Protein TP', unit: 'g/L',
+          regex: /(?:Định\s+lượng\s+)?Protein\s*(?:toàn\s*phần|TP)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < 60 || v > 82
+        },
+        {
+          key: 'ure', label: 'Ure', unit: 'mmol/L',
+          regex: /(?:Định\s+lượng\s+)?\bUr[eê]\b(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /niệu|nước tiểu/i,
+          isAbnormal: (v) => v > 7.5
+        },
+        {
+          key: 'crea', label: 'Creatinin', unit: 'µmol/L',
+          regex: /(?:Định\s+lượng\s+)?Creatinin(?:e)?(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /niệu|nước tiểu/i,
+          isAbnormal: (v) => v > 90
+        },
+        {
+          key: 'glu', label: 'Glucose máu', unit: 'mmol/L',
+          regex: /(?:Định\s+lượng\s+)?(?:Glucose|Đường\s*máu)(?:\s*\([^)]*\))?(?:\s*\[Máu\]|\s*máu)?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /mao\s*mạch|\(GLU\)|niệu|nước tiểu/i,
+          isAbnormal: (v) => v < 3.5 || v > 11.1
+        },
+        {
+          key: 'glu_cap', label: 'Đường máu MM', unit: 'mmol/L',
+          regex: /(?:Xét\s+nghiệm\s+)?(?:đường\s*máu|đường\s*huyết|glucose)\s*mao\s*mạch(?:\s*tại\s*giường)?(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < 3.5 || v > 11.1
+        },
+        {
+          key: 'ca_t', label: 'Canxi TP', unit: 'mmol/L',
+          regex: /(?:Định\s+lượng\s+)?Can?xi\s*(?:toàn\s*phần|TP)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < 2.1 || v > 2.6
+        },
+        {
+          key: 'ca_i', label: 'Canxi ion', unit: 'mmol/L',
+          regex: /(?:Định\s+lượng\s+)?(?:Can?xi\s*ion|Ca2\+|iCa)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < 1.1 || v > 1.35
+        },
+        {
+          key: 'troponin_ths', label: 'Troponin Ths', unit: 'ng/L',
+          regex: /(?:Định\s+lượng\s+)?(?:hs[\-\s]?)?Troponin\s*T\s*(?:hs|\(hs\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v > 14
+        },
+        // Điện giải đồ
+        {
+          key: 'na', label: 'Na+', unit: 'mmol/L',
+          regex: /(?:(?:Định\s+lượng\s+)?(?:Natri|Na\+))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /NaCl|Natri\s*clorid|niệu/i,
+          isAbnormal: (v) => v < 135 || v > 145
+        },
+        {
+          key: 'k', label: 'K+', unit: 'mmol/L',
+          regex: /(?:(?:Định\s+lượng\s+)?(?:Kali|K\+))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /KCl|Kali\s*clorid|niệu/i,
+          isAbnormal: (v) => v < 3.5 || v > 5.1
+        },
+        {
+          key: 'cl', label: 'Cl-', unit: 'mmol/L',
+          regex: /(?:(?:Định\s+lượng\s+)?(?:Clo(?:rua)?|Cl\-))(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /niệu|Clo\s*test/i,
+          isAbnormal: (v) => v < 96 || v > 107
+        },
+        // Đông máu
+        {
+          key: 'pt_pct', label: 'PT (%)', unit: '%',
+          regex: /(?:Tỷ\s*lệ\s*Prothrombin|\bPT\s*%?|Prothrombin)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)\s*%/i,
+          isAbnormal: (v) => v < 70
+        },
+        {
+          key: 'inr', label: 'INR', unit: '',
+          regex: /\bINR\b(?:\s*\([^)]*\))?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v > 1.25
+        },
+        {
+          key: 'aptt', label: 'APTT', unit: 's',
+          regex: /(?:\bAPTT\b|TCK)(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          ignoreRegex: /ratio|tỷ\s*số/i,
+          isAbnormal: (v) => v > 40
+        },
+        {
+          key: 'fib', label: 'Fibrinogen', unit: 'g/L',
+          regex: /(?:Định\s+lượng\s+)?Fibrinogen(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < 2.0 || v > 4.5
+        },
+        // Khí máu
+        {
+          key: 'ph_bg', label: 'pH máu', unit: '',
+          regex: /(?:\bpH\b\s*(?:máu|\[Máu\]|động\s*mạch|tĩnh\s*mạch))\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < 7.35 || v > 7.45
+        },
+        {
+          key: 'pco2', label: 'pCO2', unit: 'mmHg',
+          regex: /\bpCO2\b(?:\s*\[[^\]]*\])?\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < 35 || v > 45
+        },
+        {
+          key: 'po2', label: 'pO2', unit: 'mmHg',
+          regex: /\bpO2\b(?:\s*\[[^\]]*\])?\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < 80
+        },
+        {
+          key: 'hco3', label: 'HCO3-', unit: 'mmol/L',
+          regex: /\bHCO3\-?(?:\s*\([^)]*\))?\s*[:=]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < 22 || v > 26
+        },
+        {
+          key: 'be', label: 'BE', unit: 'mmol/L',
+          regex: /(?:\bBE\b|Base\s*Excess)(?:\s*\([^)]*\))?\s*[:=]?\s*([+\-]?\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v < -3 || v > 3
+        },
+        {
+          key: 'lactate', label: 'Lactate', unit: 'mmol/L',
+          regex: /(?:Định\s+lượng\s+)?Lactate?(?:\s*\([^)]*\))?(?:\s*\[[^\]]*\])?\s*[:=]?\s*[<>≤≥]?\s*(\d+(?:[.,]\d+)?)/i,
+          isAbnormal: (v) => v > 2.2
         }
       ];
 
@@ -2666,7 +2849,10 @@
         shiftNotebook: { note: '', todos: [], updatedAt: 0, updatedBy: '' },
         rbcHintExpandedMap: {},
         expandedImagingMap: {},
-        clinicalAlertFilter: 'all' // 'all' | 'long_fever' | 'long_abx'
+        clinicalAlertFilter: 'all', // 'all' | 'sxh' | 'on_call' | 'alerts' | 'long_fever' | 'long_abx'
+        wardScope: 'all', // 'all' | 'mine'
+        dashTableTab: 'priority', // 'priority' | 'sxh' | 'stale'
+        mobileActionTab: 'priority' // 'priority' | 'handoff'
       };
 
       let syncConfig = {
@@ -2750,7 +2936,7 @@
         const result = {
           hasMismatch: false,
           mismatches: [],
-          detected: { sba: '', sex: null, age: '' }
+          detected: { sba: '', sex: null, age: '', name: '' }
         };
         if (!patient || !rawText) return result;
         const text = String(rawText || '');
@@ -2759,16 +2945,40 @@
         const sbaMatch = text.match(/(?:Số\s*bệnh\s*án|Mã\s*hồ\s*sơ\s*bệnh\s*án|Mã\s*BA|SBA)\s*[:\-]\s*([A-Za-z0-9.\-\/]{3,})/i);
         if (sbaMatch) result.detected.sba = sbaMatch[1].trim();
 
+        // 1b. Detect Patient Name
+        const nameMatch = text.match(/(?:Họ\s*(?:và\s*)?tên|Tên\s*bệnh\s*nhân|Bệnh\s*nhân)\s*[:\-]\s*([^\n,;\(\)\d]{4,60})/i);
+        if (nameMatch) {
+          const candName = nameMatch[1].replace(/\s+/g, ' ').trim();
+          if (candName && !/^(?:nam|nữ|tỉnh|sốt|vào viện|nhập viện)/i.test(candName)) {
+            result.detected.name = candName;
+          }
+        }
+
         // 2. Detect Sex & Age
         const sexAgeMatch = text.match(/Bệnh\s*nhân\s*(Nam|Nữ)\s*[,\-–]?\s*(\d+(?:[.,]\d+)?\s*(?:tuổi|tháng|ngày))/i);
         if (sexAgeMatch) {
           result.detected.sex = /nữ/i.test(sexAgeMatch[1]) ? 'F' : 'M';
           result.detected.age = sexAgeMatch[2].replace(/\s+/g, ' ').trim();
         } else {
-          const sexOnly = text.match(/(?:Giới\s*tính|Giới)\s*[:\-]\s*(Nam|Nữ)/i);
+          const sexOnly = text.match(/(?:Giới\s*tính|Giới)\s*[:\-]\s*(Nam|Nữ)(?=$|[\s,;\.\-)])/i);
           if (sexOnly) result.detected.sex = /nữ/i.test(sexOnly[1]) ? 'F' : 'M';
           const ageOnly = text.match(/(?:^|[\n,;])\s*-?\s*Tuổi\s*[:\-]\s*(\d+(?:[.,]\d+)?\s*(?:tuổi|tháng|ngày)?)/i);
           if (ageOnly) result.detected.age = ageOnly[1].replace(/\s+/g, ' ').trim();
+        }
+
+        // Compare Patient Name (accent-insensitive token check)
+        const normNameKey = (v) => String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toUpperCase().replace(/[^A-Z\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (patient.name && result.detected.name) {
+          const pNorm = normNameKey(patient.name);
+          const dNorm = normNameKey(result.detected.name);
+          if (pNorm.length >= 4 && dNorm.length >= 4 && pNorm !== dNorm && !pNorm.includes(dNorm) && !dNorm.includes(pNorm)) {
+            result.mismatches.push({
+              field: 'Họ tên',
+              expected: patient.name,
+              detected: result.detected.name,
+              detail: `Họ tên: hồ sơ đang mở "${patient.name}" ≠ đoạn dán "${result.detected.name}"`
+            });
+          }
         }
 
         // Compare SBA
@@ -2845,7 +3055,7 @@
           // CBC samples
           const countCbcInDay = (d) => {
             if (!d) return 0;
-            const tl = Array.isArray(d.labTimeline) ? d.labTimeline : [];
+            const tl = Array.isArray(d.labSamples) && d.labSamples.length > 0 ? d.labSamples : (Array.isArray(d.labTimeline) ? d.labTimeline : []);
             const cbcEntries = tl.filter((entry) => entry && entry.labs && Object.keys(entry.labs).some((k) => CBC_KEYS.has(k.toLowerCase())));
             if (cbcEntries.length > 0) return cbcEntries.length;
             const labs = d.labs || {};
@@ -3055,7 +3265,7 @@
                   updatedBy: String(parsed.shiftNotebook.updatedBy || '')
                 };
               }
-              state.selectedId = parsed.selectedId || (state.patients[0] ? state.patients[0].id : null);
+              state.selectedId = null;
               state.privacyMode = Boolean(parsed.privacyMode);
               state.updatedAt = parsed.updatedAt || 0;
               return;
@@ -3065,7 +3275,7 @@
           // Fallback to demo state
         }
         state.patients = createDemoPatients();
-        state.selectedId = state.patients[0].id;
+        state.selectedId = null;
         state.updatedAt = 0;
       }
 
@@ -3395,8 +3605,8 @@
                 state.patients = Array.from(mergedMap.values());
               }
               state.updatedAt = Math.max(state.updatedAt || 0, remoteUpdated);
-              if (!state.patients.some((p) => p.id === state.selectedId)) {
-                state.selectedId = state.patients[0] ? state.patients[0].id : null;
+              if (state.selectedId && !state.patients.some((p) => p.id === state.selectedId)) {
+                state.selectedId = null;
               }
               saveState(true);
               renderAll();
@@ -3404,8 +3614,8 @@
             } else if (forceOverwrite || remoteUpdated > (state.updatedAt || 0)) {
               state.patients = remotePatients;
               state.updatedAt = remoteUpdated;
-              if (!state.patients.some((p) => p.id === state.selectedId)) {
-                state.selectedId = state.patients[0] ? state.patients[0].id : null;
+              if (state.selectedId && !state.patients.some((p) => p.id === state.selectedId)) {
+                state.selectedId = null;
               }
               saveState(true);
               renderAll();
@@ -3694,24 +3904,38 @@
             activeImagingTime = '';
           }
 
-          // 1. Extract core 9 compact labs line-by-line (safe against Cellular HGB, WBCP, #NEUT, PCT %, and stuck 10^9/l units)
+          // 1. Extract labs line-by-line (skip urinalysis lines so urine LEU/ERY/GLU/BIL/PRO never pollute blood labs)
+          const isBloodProteinLine = /^Protein\s*[:=].*(?:g\/l|mg\/dl|\[máu\]|toàn\s*phần)/i.test(line);
+          const isUrineSpecLine = /^(?:pH|Tỷ trọng|Bilirubin\s*\(BIL\)|Urobilinogen\s*\(UBG\)|Thể cetonic\s*\(KET\)|Glucose\s*\(GLU\)|Protein|Hồng cầu\s*(?:\(ERY\)|niệu)|Nitrit\s*\(NIT\)|Bạch cầu\s*(?:\(LEU\)|niệu)|Asc(?:orbic)?(?:\s*acid)?)\s*[:=]/i.test(line)
+            && !isBloodProteinLine
+            && !/protein\s+toàn\s+phần|bilirubin\s+(?:toàn\s+phần|trực\s+tiếp|gián\s+tiếp)|glucose\s+máu|pH\s*(?:máu|\[Máu\]|động\s*mạch|tĩnh\s*mạch)/i.test(line);
           let matchedAnyLab = false;
-          for (const def of LAB_DEFS) {
-            if (def.ignoreRegex && def.ignoreRegex.test(line)) continue;
-            const m = line.match(def.regex);
-            if (m && m[1]) {
-              let val = parseFloat(m[1].replace(',', '.'));
-              if (!Number.isNaN(val)) {
-                // Normalize HGB from g/dL (< 25) to g/L (x 10)
-                if (def.key === 'hgb' && val > 0 && val < 25) {
-                  val = Number((val * 10).toFixed(0));
-                }
-                labs[def.key] = val;
-                matchedAnyLab = true;
-                activeImagingIdx = -1;
-                if (timeKey) {
-                  if (!labSamplesMap.has(timeKey)) labSamplesMap.set(timeKey, { time: timeKey, labs: {} });
-                  labSamplesMap.get(timeKey).labs[def.key] = val;
+          if (!isUrineSpecLine) {
+            for (const def of LAB_DEFS) {
+              if (def.ignoreRegex && def.ignoreRegex.test(line)) continue;
+              const m = line.match(def.regex);
+              if (m && m[1]) {
+                let val = parseFloat(m[1].replace(',', '.'));
+                if (!Number.isNaN(val)) {
+                  // Normalize HGB from g/dL (< 25) to g/L (x 10)
+                  if (def.key === 'hgb' && val > 0 && val < 25) {
+                    val = Number((val * 10).toFixed(0));
+                  }
+                  // Normalize PLT from /mm3 or /uL (> 2000) to G/L (/ 1000)
+                  if (def.key === 'plt' && val > 2000) {
+                    val = Number((val / 1000).toFixed(0));
+                  }
+                  // Normalize CRP from mg/dL to mg/L (x 10)
+                  if (def.key === 'crp' && /mg\s*\/\s*dl/i.test(line)) {
+                    val = Number((val * 10).toFixed(1));
+                  }
+                  labs[def.key] = val;
+                  matchedAnyLab = true;
+                  activeImagingIdx = -1;
+                  if (timeKey) {
+                    if (!labSamplesMap.has(timeKey)) labSamplesMap.set(timeKey, { time: timeKey, labs: {} });
+                    labSamplesMap.get(timeKey).labs[def.key] = val;
+                  }
                 }
               }
             }
@@ -3730,9 +3954,9 @@
           }
 
           // 3. Anti-trap PCT check: ignore Plateletcrit (%), only keep Procalcitonin (ng/mL) in special results
-          const procalMatch = line.match(/(?:Procalcitonin|\bPCT\b)\s*[:=]?\s*(\d+(?:[.,]\d+)?)\s*(ng\/m[lL])/i);
+          const procalMatch = line.match(/(?:Procalcitonin|\bPCT\b)\s*[:=]?\s*([<>≤≥]?\s*\d+(?:[.,]\d+)?)\s*(ng\/m[lL])/i);
           if (procalMatch && procalMatch[1]) {
-            const pText = `${timeKey ? timeKey + ' · ' : ''}Procalcitonin: ${procalMatch[1]} ${procalMatch[2]}`;
+            const pText = `${timeKey ? timeKey + ' · ' : ''}Procalcitonin: ${procalMatch[1].replace(/\s+/g, '')} ${procalMatch[2]}`;
             const fp = normalizeLineFingerprint(pText);
             if (!imagingSeen.has(fp)) {
               imagingSeen.add(fp);
@@ -3741,20 +3965,30 @@
             matchedAnyLab = true;
           }
 
-          // 4. Red flags (only from non-pure-analyzer lines)
+          // 4. Red flags (only from non-pure-analyzer lines, with negation guard + Sp02/TST support)
           if (!ANALYZER_NOISE_LINE_REGEX.test(line)) {
             for (const kw of RED_FLAG_KEYWORDS) {
-              if (lower.includes(kw)) redFlagsSet.add(kw);
+              const idx = lower.indexOf(kw);
+              if (idx !== -1) {
+                const before = lower.slice(Math.max(0, idx - 14), idx);
+                if (!/(?:không|chưa|hết)\s+(?:có\s+|thấy\s+)?$/i.test(before)) {
+                  redFlagsSet.add(kw);
+                }
+              }
             }
-            const spo2Match = line.match(/SpO2\s*[:=]?\s*(\d{2,3})\s*%?/i);
-            if (spo2Match && parseInt(spo2Match[1], 10) < 94) {
+            const spo2Match = line.match(/Sp[O0]2\s*[:=]?\s*(\d{2,3})\s*%?/i);
+            if (spo2Match && parseInt(spo2Match[1], 10) < 95) {
               redFlagsSet.add(`SpO2 ${spo2Match[1]}%`);
+            }
+            const tstMatch = line.match(/(?:\bTST\b|Tần\s*số\s*thở|Thở(?:\s*đều)?)\s*[:=]?\s*(\d{2,3})\s*l\s*\/\s*p/i);
+            if (tstMatch && parseInt(tstMatch[1], 10) >= 50) {
+              redFlagsSet.add(`Thở nhanh ${tstMatch[1]} l/p`);
             }
           }
 
           // 4b. Urinalysis (Tổng phân tích nước tiểu) grouped by timepoint
-          const urineMatch = line.match(/^(?:pH|Tỷ trọng|Bilirubin\s*\(BIL\)|Urobilinogen\s*\(UBG\)|Thể cetonic\s*\(KET\)|Glucose\s*\(GLU\)|Protein|Hồng cầu\s*\(ERY\)|Nitrit\s*\(NIT\)|Bạch cầu\s*\(LEU\)|Asc(?:orbic)?(?:\s*acid)?)\s*[:=]\s*(.+)$/i);
-          if (urineMatch && !/protein\s+toàn\s+phần|bilirubin\s+(?:toàn\s+phần|trực\s+tiếp|gián\s+tiếp)|glucose\s+máu/i.test(line)) {
+          const urineMatch = line.match(/^(?:pH|Tỷ trọng|Bilirubin\s*\(BIL\)|Urobilinogen\s*\(UBG\)|Thể cetonic\s*\(KET\)|Glucose\s*\(GLU\)|Protein|Hồng cầu\s*(?:\(ERY\)|niệu)|Nitrit\s*\(NIT\)|Bạch cầu\s*(?:\(LEU\)|niệu)|Asc(?:orbic)?(?:\s*acid)?)\s*[:=]\s*(.+)$/i);
+          if (urineMatch && !isBloodProteinLine && !/protein\s+toàn\s+phần|bilirubin\s+(?:toàn\s+phần|trực\s+tiếp|gián\s+tiếp)|glucose\s+máu|pH\s*(?:máu|\[Máu\]|động\s*mạch|tĩnh\s*mạch)/i.test(line)) {
             const uKey = timeKey || '_';
             if (!urineGroups.has(uKey)) urineGroups.set(uKey, { time: timeKey, ph: '', sg: '', abnormals: [], count: 0 });
             const ug = urineGroups.get(uKey);
@@ -3791,7 +4025,7 @@
 
           // 5. Imaging, Endoscopy, ECG, CT/MRI, Rapid Tests, Microbiology, and Kept Invasive Procedures
           const isInvasiveProc = /^\[Thủ thuật đặc biệt\]/i.test(line);
-          const isImagingOrTest = /(x[\-\s]?quang|xq\b|siêu âm|nội soi(?:\s+(?:tai|mũi|họng|tai mũi họng|tmh|thanh quản|dạ dày|tiêu hóa|phế quản))?|điện tâm đồ|điện tim|\becg\b|\bekg\b|cắt lớp vi tính|\bclvt\b|\bct\b(?:\s*scan|\s*sọ|\s*ngực|\s*bụng|\s*phổi|\s*xoang)?|\bmri\b|cộng hưởng từ|test nhanh|ns1|igm|igg|dày thành túi mật|dịch màng phổi|dịch ổ bụng|cúm\s*[ab]|rsv|mycoplasma|cấy\s+(?:máu|đàm|nước tiểu|phân|dịch))/i.test(line);
+          const isImagingOrTest = /(x[\-\s]?quang|xq\b|siêu âm|nội soi(?:\s+(?:tai|mũi|họng|tai mũi họng|tmh|thanh quản|dạ dày|tiêu hóa|phế quản))?|điện tâm đồ|điện tim|\becg\b|\bekg\b|điện não đồ|\beeg\b|cắt lớp vi tính|\bclvt\b|\bct\b(?:\s*scan|\s*sọ|\s*ngực|\s*bụng|\s*phổi|\s*xoang)?|\bmri\b|cộng hưởng từ|test nhanh|ns1|igm|igg|dày thành túi mật|dịch màng phổi|dịch ổ bụng|cúm\s*[ab]|rsv|mycoplasma|rotavirus|adenovirus|ev71|enterovirus|\bpcr\b|soi\s*(?:tươi|phân|nhuộm)|nhuộm\s*gram|\baslo\b|\bwidal\b|rickettsia|sốt\s*mò|dịch\s*não\s*tủy|\bdnt\b|nhóm\s*máu|hbsag|anti[\-\s]?hcv|cấy\s+(?:máu|đàm|nước tiểu|phân|dịch))/i.test(line);
           if (isInvasiveProc || isImagingOrTest) {
             const cleaned = line.replace(/^(?:CLS|CĐHA|Xét nghiệm)\s*[:\-]\s*/i, '').trim();
             if (cleaned) {
@@ -3904,7 +4138,7 @@
           dateKey: block.dateKey,
           dateLabel: block.dateLabel,
           rawLines: block.lines,
-          clinicalSummary: clinicalSummary.slice(0, 4),
+          clinicalSummary,
           redFlags: Array.from(redFlagsSet),
           labs,
           labSamples,
@@ -3972,14 +4206,21 @@
       }
 
       const CANONICAL_DRUGS = [
-        { name: 'Amoxicilin + acid clavulanic', category: 'abx', regex: /(?:Amoxicil+in\s*\+\s*acid\s*clavulanic|\bImefed\b|\bAugmentin\b|\bKlamentin\b|\bCuram\b)/i },
-        { name: 'Amoxicilin', category: 'abx', regex: /(?:\bFabamox\b|\bAmoxicil+in\b)/i, exclude: /clavulanic|Imefed|Augmentin|Klamentin/i },
+        { name: 'Amoxicilin + acid clavulanic', category: 'abx', regex: /(?:Amoxicil+in\s*\+\s*acid\s*clavulanic|\bImefed\b|\bAugmentin\b|\bKlamentin\b|\bCuram\b|\bMidantin\b|\bIba-?Mentin\b)/i },
+        { name: 'Amoxicilin', category: 'abx', regex: /(?:\bFabamox\b|\bClamoxyl\b|\bAmoxicil+in\b)/i, exclude: /clavulanic|Imefed|Augmentin|Klamentin|Midantin|Iba-?Mentin/i },
+        { name: 'Ampicillin / Sulbactam', category: 'abx', regex: /(?:\bAmpicil+in\b|\bUnasyn\b|\bSultamicil+in\b)/i },
         { name: 'Azithromycin', category: 'abx', regex: /(?:\bAzithromycin\b|\bAzikid\b|\bZithromax\b)/i },
         { name: 'Clarithromycin', category: 'abx', regex: /(?:\bClarithromycin\b|\bKlacid\b)/i },
+        { name: 'Erythromycin', category: 'abx', regex: /\bErythromycin\b/i },
+        { name: 'Doxycyclin', category: 'abx', regex: /\bDoxycyclin[e]?\b/i },
         { name: 'Ceftriaxone', category: 'abx', regex: /(?:\bCeftriaxon[e]?\b|\bRocephin\b)/i },
         { name: 'Cefotaxime', category: 'abx', regex: /\bCefotaxim[e]?\b/i },
+        { name: 'Ceftazidime', category: 'abx', regex: /\bCeftazidim[e]?\b/i },
         { name: 'Cefuroxime', category: 'abx', regex: /(?:\bCefuroxim[e]?\b|\bZinnat\b)/i },
-        { name: 'Cefixime', category: 'abx', regex: /\bCefixim[e]?\b/i },
+        { name: 'Cefixime', category: 'abx', regex: /(?:\bCefixim[e]?\b|\bMecefix\b)/i },
+        { name: 'Cefpodoxime', category: 'abx', regex: /\bCefpodoxim[e]?\b/i },
+        { name: 'Cefaclor', category: 'abx', regex: /\bCefaclor\b/i },
+        { name: 'Cefalexin', category: 'abx', regex: /\bCefalexin\b/i },
         { name: 'Cefdinir', category: 'abx', regex: /\bCefdinir\b/i },
         { name: 'Meropenem', category: 'abx', regex: /\bMeropenem\b/i },
         { name: 'Vancomycin', category: 'abx', regex: /\bVancomycin\b/i },
@@ -3987,9 +4228,19 @@
         { name: 'Amikacin', category: 'abx', regex: /\bAmikacin\b/i },
         { name: 'Levofloxacin', category: 'abx', regex: /\bLevofloxacin\b/i },
         { name: 'Ciprofloxacin', category: 'abx', regex: /\bCiprofloxacin\b/i },
+        { name: 'Cefoperazone', category: 'abx', regex: /(?:\bCefoperazon[e]?\b|\bSulperazon\b)/i },
+        { name: 'Cefepime', category: 'abx', regex: /\bCefepim[e]?\b/i },
+        { name: 'Piperacillin + Tazobactam', category: 'abx', regex: /(?:\bPiperacillin\b|\bTazocin\b|\bTazobactam\b)/i },
+        { name: 'Imipenem', category: 'abx', regex: /(?:\bImipenem\b|\bTienam\b)/i },
+        { name: 'Clindamycin', category: 'abx', regex: /(?:\bClindamycin\b|\bDalacin\b)/i },
+        { name: 'Linezolid', category: 'abx', regex: /\bLinezolid\b/i },
+        { name: 'Cotrimoxazole', category: 'abx', regex: /(?:\bSulfamethoxazol[e]?\b|\bTrimethoprim\b|\bBiseptol\b|\bCotrim\b)/i },
         { name: 'Metronidazole', category: 'abx', regex: /\bMetronidazol[e]?\b/i },
+        { name: 'Acyclovir', category: 'abx', regex: /\bAcyclovir\b/i },
         { name: 'Oseltamivir', category: 'abx', regex: /(?:\bOseltamivir\b|\bTamiflu\b)/i },
         { name: 'Prednisolon', category: 'corticoid', regex: /(?:\bPrednisolon[e]?\b|\bPred-?new\b|\bMethylprednisolon[e]?\b|\bMedrol\b|\bSolumedrol\b)/i },
+        { name: 'Dexamethasone', category: 'corticoid', regex: /\bDexamethason[e]?\b/i },
+        { name: 'Hydrocortisone', category: 'corticoid', regex: /\bHydrocortison[e]?\b/i },
         { name: 'Salbutamol KD', category: 'nebulizer', regex: /(?:\bSalbutamol\b|\bVinsal?mol\b|\bVentolin\b)/i },
         { name: 'Budesonid KD', category: 'nebulizer', regex: /(?:\bBudesonid[e]?\b|\bZensonid[e]?\b|\bPulmicort\b)/i },
         { name: 'Racecadotril', category: 'support', regex: /(?:\bRacecadotril\b|\bSoshydra\b|\bHidrasec\b)/i },
@@ -4010,25 +4261,31 @@
         { name: 'Guacanyl', category: 'support', regex: /(?:\bGuacanyl\b|\bTerbutalin\b)/i },
         { name: 'Kẽm (Zinc)', category: 'support', regex: /(?:Kẽm\s+gluconat|\bSnapcef\b|\bZinc\b)/i },
         { name: 'Xisat xịt mũi', category: 'support', regex: /\bXisat\b/i },
-        { name: 'Paracetamol', category: 'prn', regex: /(?:\bParacetamol\b|\bAcetaminophen\b|\bPartamol\b|\bEfferalgan\b|\bHapacol\b)/i },
+        { name: 'Paracetamol', category: 'prn', regex: /(?:\bParacetamol\b|\bAcetaminophen\b|\bPartamol\b|\bEfferalgan\b|\bHapacol\b|\bAgimol\b)/i },
         { name: 'Ibuprofen', category: 'prn', regex: /(?:\bIbuprofen\b|\bBrufen\b|\bSotstop\b)/i },
         { name: 'Oresol', category: 'prn', regex: /(?:\bOresol\b|\bOrezol\b|\bHydrite\b|Natri\s+clorid\s*\+\s*natri\s+citrat)/i }
       ];
 
-      const NORMAL_BOILERPLATE_REGEX = /^(?:trẻ tỉnh(?: táo)?|bệnh tỉnh|tỉnh(?: táo)?|linh hoạt|tiếp xúc tốt|tỉnh(?: táo)?\s*tiếp xúc tốt|da(?: niêm mạc)?(?: môi)? hồng|môi hồng|tim đều(?:[,\s]*(?:rõ|mạch rõ|mạch quay rõ|refill\s*<\s*[23]s))*|tim rõ|tim phổi rõ|mạch quay rõ|mạch rõ|mạch đều(?: rõ)?|chi ấm|refill\s*<\s*[23](?:\s*s|giây)?|thở đều(?: không gắng sức)?|không gắng sức|phổi thông khí rõ|phổi không (?:ran|rale)|chưa nghe (?:ran|rale)|không nghe (?:ran|rale)|không (?:ran|rale)|bụng mềm|gan\s*\(-\)|lách\s*\(-\)|gan\s*lách\s*\(-\)|họng sạch|cứng cổ\s*\(-\)|dấu màng não\s*\(-\)|không dấu màng não|không ban(?: da)?|không (?:có )?ban(?: da)?|không chấm xuất huyết|không xuất huyết|không co giật|không nôn|không đau bụng|tiểu vàng(?: trong)?|tiêu tiểu thường|đại tiểu tiện thường|đại tiện thường|phân thường|chủ nhật|thứ\s*[2-7]|thăm khám|khám|hiện tại|tiền sử|xem xét nghiệm|biến chứng\s*:\s*chưa|bệnh kèm\s*:\s*không)$/i;
+      const NORMAL_BOILERPLATE_REGEX = /^(?:trẻ tỉnh(?: táo)?|bệnh tỉnh|tỉnh(?: táo)?|linh hoạt|tiếp xúc tốt|tỉnh(?: táo)?\s*tiếp xúc tốt|da(?: niêm mạc)?(?: môi)? hồng|môi hồng|tim đều(?:[,\s]*(?:rõ|mạch rõ|mạch quay rõ|refill\s*<\s*[23]s))*|tim rõ|tim phổi rõ|mạch quay rõ|mạch rõ|mạch đều(?: rõ)?|chi ấm|refill\s*<\s*[23](?:\s*s|giây)?|thở đều(?: không gắng sức)?|không gắng sức|phổi thông khí rõ|phổi không (?:ran|rale)|chưa nghe (?:ran|rale)|không nghe (?:ran|rale)|không (?:ran|rale)|bụng mềm|gan\s*\(-\)|lách\s*\(-\)|gan\s*lách\s*\(-\)|họng sạch|cứng cổ\s*\(-\)|dấu màng não\s*\(-\)|không dấu màng não|không ban(?: da)?|không (?:có )?ban(?: da)?|không chấm xuất huyết|không xuất huyết|không co giật|không nôn|không đau bụng|tiểu vàng(?: trong)?|tiêu tiểu thường|đại tiểu tiện thường|đại tiện thường|phân thường|chủ nhật|cn|lễ|nghỉ lễ|ngày lễ|thứ\s*[2-7]|thăm khám|khám|hiện tại|tiền sử|xem xét nghiệm|biến chứng\s*:\s*chưa|bệnh kèm\s*:\s*không)$/i;
 
       function isHISClinicalExport(rawText) {
         return /\*{2,}\s*DIỄN BIẾN VÀ Y LỆNH|\*Diễn biến\s*:|\*Y lệnh\s*:|\*Dịch vụ\s*:/i.test(rawText);
       }
 
-      function compactWardRoundClauses(dienBienText) {
+      function compactWardRoundClauses(dienBienText, droppedOut = null) {
         const out = [];
         const seen = new Set();
         const rawLines = dienBienText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
         let inLabDump = false;
         let inDiagBlock = false;
+        const recordDropped = (txt) => {
+          if (!Array.isArray(droppedOut) || !txt || txt.length < 4) return;
+          if (/^(?:cn|lễ|chủ nhật|thứ\s*[2-7]|khám|thăm khám|hiện tại|tiền sử|xem xét nghiệm|biến chứng|bệnh kèm|bệnh chính|\*?chẩn đoán)/i.test(txt)) return;
+          if (NORMAL_BOILERPLATE_REGEX.test(txt)) return;
+          if (!droppedOut.includes(txt)) droppedOut.push(txt);
+        };
 
-        for (const line of rawLines) {
+        for (let line of rawLines) {
           if (/^xem xét nghiệm/i.test(line)) { inLabDump = true; continue; }
           if (/^(?:\*?Chẩn đoán|Bệnh chính|Bệnh kèm|Biến chứng)/i.test(line)) { inLabDump = false; inDiagBlock = true; continue; }
           if (inLabDump) {
@@ -4039,41 +4296,71 @@
             if (/^(?:Bệnh chính|Bệnh kèm|Biến chứng)/i.test(line)) continue;
             inDiagBlock = false;
           }
-          if (/^(?:Tiền sử|Thăm khám|Khám|Hiện tại)\s*:?$/i.test(line)) continue;
+          if (/^(?:Tiền sử|Thăm khám|Khám|Hiện tại|CN|Lễ|Chủ nhật|Nghỉ lễ)\s*:?$/i.test(line)) continue;
           if (/^(?:Tiền sử)\s*:/i.test(line) && /không dị ứng|chưa phát hiện|chưa ghi nhận/i.test(line)) continue;
-          // Skip simple fever-only lines (already consolidated by fever aggregator)
-          if (/^Trẻ sốt\s*\d+(?:[.,]\d+)?\s*độ/i.test(line)) continue;
+          // Bỏ qua trọn câu phủ định dị ứng/tiền sử bình thường (tránh cắt dấu phẩy rơi mảnh "thức ăn")
+          if (/^(?:[-–•]\s*)?(?:không|chưa)\s+(?:ghi\s*nhận\s+)?(?:tiền\s*sử\s+)?dị\s*ứng\b/i.test(line)) continue;
+          // Preserve symptoms following "Trẻ sốt 39 độ, co giật..." instead of dropping the whole line
+          if (/^Trẻ sốt\s*\d+(?:[.,]\d+)?\s*độ\b/i.test(line)) {
+            const remainder = line.replace(/^Trẻ sốt\s*\d+(?:[.,]\d+)?\s*độ(?:\s*C)?(?:\s*[,;\-–]\s*)?/i, '').trim();
+            if (!remainder || /^(?:đã\s*uống|cho\s*uống|uống\s*(?:hạ\s*sốt|paracetamol|hapacol|efferalgan|agimol)|lau\s*mát)/i.test(remainder)) continue;
+            line = remainder;
+          }
 
           // Protect paired pulse descriptors like "mạch nhanh, nhẹ" before splitting on comma
           const preparedLine = line
             .replace(/^(?:Khám|Thăm khám|Hiện tại)\s*:\s*/i, '')
             .replace(/(mạch\s+nhanh)\s*,\s*(nhẹ|yếu|khó\s*bắt)/gi, '$1 $2');
-          // Split by period/semicolon/comma carefully while keeping decimals & units
-          const parts = preparedLine
-            .split(/(?:\s*;\s*|\.\s+|\s*,\s*(?=[A-ZĐa-zà-ỹ]))/)
-            .map((p) => p.replace(/\.+$/, '').trim())
+
+          // Split into sentences first (period / semicolon), then commas within each sentence with negation propagation
+          const sentences = preparedLine
+            .split(/(?:\s*;\s*|\.(?!\d)\s+)/)
+            .map((s) => s.replace(/\.+$/, '').trim())
             .filter(Boolean);
 
-          for (const p of parts) {
-            const cleaned = p.replace(/^[-–•]\s*/, '').trim();
-            if (!cleaned || cleaned.length < 3) continue;
-            const normCleaned = cleaned.replace(/\s+/g, ' ').replace(/\s*([<>])\s*/g, '$1').trim();
-            if (NORMAL_BOILERPLATE_REGEX.test(cleaned) || NORMAL_BOILERPLATE_REGEX.test(normCleaned)) continue;
-            // Explicit guard against routine negative phrasing variants
-            if (/^(?:không|chưa)\s+(?:thấy\s+|nghe\s+|có\s+)?(?:ban(?: da)?|co giật|ran|rale|nôn|đau bụng|xuất huyết|chấm xuất huyết|dấu màng não|gắng sức)$/i.test(cleaned)) continue;
-            // Keep clinically meaningful items: fever/day count, respiratory, GI, hydration/feeding, red flags, abnormal vitals, discharge/admission
-            const isUseful = /(sốt|bệnh\s+(?:đầu\s+|cuối\s+)?ngày\s*\d+|ho\b|đàm|khò khè|ran|rale|thở|tst|âm thô|giảm thông khí|nôn|ăn|uống|bú|tiêu\s*(?:lỏng|chảy|phân|máu|ít|vô)|vô niệu|phân|đau\b|lỏng|sệt|li bì|mệt|quấy|tím|co giật|xuất huyết|chấm xh|chảy máu|ban\b|gan\s*to|lách\s*to|phù\b|vàng da|nhập viện|vào viện|ra viện|bệnh đỡ|ns1|refill|spo2|mạch|ha\s*\d)/i.test(cleaned);
-            if (isUseful) {
-              const fp = normalizeLineFingerprint(cleaned);
-              if (!seen.has(fp)) {
-                seen.add(fp);
-                out.push(cleaned);
+          for (const sent of sentences) {
+            const commaParts = sent
+              .split(/\s*,\s*(?=[A-ZĐa-zà-ỹ])/)
+              .map((p) => p.replace(/^[-–•]\s*/, '').trim())
+              .filter(Boolean);
+            let negCarry = false;
+
+            for (const rawPart of commaParts) {
+              let cleaned = rawPart;
+              if (!cleaned || cleaned.length < 3) continue;
+
+              // Detect negation start / break on contrast or explicit positive findings
+              if (/^(?:không|chưa|hết)\b/i.test(cleaned)) {
+                negCarry = true;
+              } else if (/^(?:nhưng|song|còn|có|tuy nhiên|đã|bị|nổi|sưng|đỏ|đau nhiều|nôn nhiều|sốt|ho\s+nhiều|khò\s+khè|thở\s+nhanh|rút\s+lõm|co\s+giật|li\s+bì|lơ\s+mơ)/i.test(cleaned) || cleaned.split(/\s+/).length > 5) {
+                negCarry = false;
+              } else if (negCarry && /^(?:sốt|ho|nôn|ói|đau\s*bụng|đau\s*đầu|co\s*giật|tiêu\s*lỏng|tiêu\s*chảy|ban(?:\s*da)?|xuất\s*huyết|khó\s*thở|tím|phù|ran|rale|gắng\s*sức|dấu\s*màng\s*não|chảy\s*máu|ngứa|chóng\s*mặt|nhức\s*đầu)$/i.test(cleaned)) {
+                cleaned = `không ${cleaned}`;
+              } else {
+                negCarry = false;
+              }
+
+              const normCleaned = cleaned.replace(/\s+/g, ' ').replace(/\s*([<>])\s*/g, '$1').trim();
+              if (NORMAL_BOILERPLATE_REGEX.test(cleaned) || NORMAL_BOILERPLATE_REGEX.test(normCleaned)) continue;
+              // Explicit guard against routine negative phrasing variants
+              if (/^(?:không|chưa)\s+(?:thấy\s+|nghe\s+|có\s+)?(?:ban(?: da)?|co giật|ran|rale|nôn|ói|đau bụng|đau đầu|xuất huyết|chấm xuất huyết|dấu màng não|gắng sức|khó thở|tím|phù|tiêu lỏng|tiêu chảy|chảy máu)$/i.test(cleaned)) continue;
+
+              // Hybrid Blacklist: keep all expanded pediatric clinical signs & substantive clinical notes
+              const isUseful = /(sốt|bệnh\s+(?:đầu\s+|cuối\s+)?ngày\s*\d+|ho\b|đàm|khò khè|ran|rale|thở|tst|gắng sức|co kéo|rút lõm|âm thô|giảm thông khí|họng đỏ|amidan|màng nhĩ|loét|nôn|ói\b|ăn|uống|bú|mất nước|tiêu\s*(?:lỏng|chảy|phân|máu|ít|vô)|tiểu\s*(?:ít|buốt|rắt|máu|sẫm|đỏ|đục)|vô niệu|phân|đau\b|lỏng|sệt|li bì|lơ mơ|hôn mê|kích thích|vật vã|mệt|quấy|tím|co giật|giật mình|run chi|loạng choạng|yếu liệt|cổ cứng|thóp phồng|nhức đầu|chóng mặt|vã mồ hôi|xuất huyết|chấm xh|chảy máu|ban\b|phát ban|bóng nước|mụn nước|eschar|ngứa|mề đay|môi đỏ|lưỡi dâu tây|xung huyết kết mạc|sưng nề|chảy mũi|nghẹt mũi|khàn tiếng|thở rít|khó nuốt|gan\s*to|lách\s*to|bụng chướng|phản ứng thành bụng|phù\b|vàng da|tay chân lạnh|chi mát|da nổi bông|nhập viện|vào viện|ra viện|bệnh đỡ|hội chẩn|ns1|refill|sp[o0]2|mạch|huyết áp|ha\s*\d)/i.test(cleaned);
+              if (isUseful) {
+                const fp = normalizeLineFingerprint(cleaned);
+                if (!seen.has(fp)) {
+                  seen.add(fp);
+                  out.push(cleaned);
+                }
+              } else {
+                recordDropped(cleaned);
               }
             }
           }
         }
         // Prioritize positive/abnormal/warning symptoms before routine progress notes
-        const ABNORMAL_PRIORITY_REGEX = /(đau bụng|nôn\b|ói\b|co giật|li bì|lơ mơ|vật vã|quấy khóc|tím\b|khó thở|rút lõm|ran\b|rale|khò khè|giảm thông khí|xuất huyết|chấm xh|chảy máu|có ban|ban đỏ|ban da|mạch\s*(?:nhanh|nhẹ|yếu|chậm|khó bắt)|refill\s*(?:[>=≥]|[3-9]\s*s|chậm|kéo)|gan\s*to|lách\s*to|tiêu\s*(?:lỏng|chảy|máu|ít)|phân\s*(?:lỏng|nhầy|máu)|uống kém|bỏ bú|ăn kém|không ăn|sốt cao|sốt \d)/i;
+        const ABNORMAL_PRIORITY_REGEX = /(đau bụng|nôn\b|ói\b|co giật|giật mình|run chi|loạng choạng|yếu liệt|cổ cứng|thóp phồng|li bì|lơ mơ|hôn mê|vật vã|kích thích|quấy khóc|tím\b|khó thở|rút lõm|co kéo|gắng sức|thở rít|ran\b|rale|khò khè|giảm thông khí|xuất huyết|chấm xh|chảy máu|có ban|ban đỏ|ban da|bóng nước|eschar|mất nước|tay chân lạnh|chi mát|da nổi bông|mạch\s*(?:nhanh|nhẹ|yếu|chậm|khó bắt)|refill\s*(?:[>=≥]|[3-9]\s*s|chậm|kéo)|gan\s*to|lách\s*to|bụng chướng|phản ứng thành bụng|tiêu\s*(?:lỏng|chảy|máu|ít)|tiểu\s*(?:ít|máu)|phân\s*(?:lỏng|nhầy|máu)|uống kém|bỏ bú|ăn kém|không ăn|sốt cao|sốt \d|sp[o0]2|hội chẩn)/i;
         const positiveItems = [];
         const routineItems = [];
         for (const item of out) {
@@ -4093,7 +4380,7 @@
         for (const rawLine of medLines) {
           const line = rawLine.replace(/^[-–•]\s*/, '').trim();
           if (!line) continue;
-          if (/^(?:hủy|ngưng)\s+y\s+lệnh/i.test(line)) {
+          if (/^(?:hủy|ngưng|ngừng|cắt|dừng)\b/i.test(line)) {
             cancelNotes.push(line);
             continue;
           }
@@ -4102,7 +4389,7 @@
           // Only treat (N) as outpatient day count when in *Y lệnh khác: with (BN)/(có) OR explicit "ngày N"
           const isPatientSupplied = /\((?:BN|có)\)|BN\s*tự\s*có|ngoại\s*trú/i.test(line);
           const leadingParenMatch = line.match(/^\((\d{1,2})\)\s*/);
-          const explicitWordMatch = line.match(/(?:ngày\s*(?:thứ\s*)?|\bN)(\d{1,2})\b(?!\s*(?:lần|cử|gói|viên|ống|lọ|chai|ml|mg|giọt|nhát|xịt|\/|x\b))/i);
+          const explicitWordMatch = line.match(/(?:ngày\s*(?:thứ\s*)?|\bN)(\d{1,2})\b(?!\s*(?:lần|cử|cữ|buổi|muỗng|thìa|gói|viên|ống|lọ|chai|ml|mg|giọt|nhát|xịt|\/|x\b))/i);
           let explicitDayNum = null;
           if (explicitWordMatch) {
             explicitDayNum = parseInt(explicitWordMatch[1], 10);
@@ -4111,7 +4398,7 @@
           }
 
           // Extract quantity e.g. "x 3,00 Gói" or "x 16,00 Gói"
-          const qtyMatch = line.match(/x\s*(\d+(?:[.,]\d+)?)\s*(Gói|Ống|Viên|Lọ|Chai|ml)/i);
+          const qtyMatch = line.match(/x\s*(\d+(?:[.,]\d+)?)\s*(Gói|Ống|Viên|Lọ|Chai|ml|Tuýp|Bình|Túi|Miếng|Lần)/i);
           const qtyNum = qtyMatch ? parseFloat(qtyMatch[1].replace(',', '.')) : null;
           const qtyUnit = qtyMatch ? qtyMatch[2] : '';
 
@@ -4120,9 +4407,11 @@
           const doseText = doseMatch ? doseMatch[0].replace(/\s+/g, ' ').trim() : (qtyNum ? `x ${qtyNum} ${qtyUnit}` : '');
 
           let matchedCanonical = false;
+          const matchedNamesOnLine = new Set();
           for (const drug of CANONICAL_DRUGS) {
             if (drug.exclude && drug.exclude.test(line)) continue;
-            if (drug.regex.test(line)) {
+            if (drug.regex.test(line) && !matchedNamesOnLine.has(drug.name)) {
+              matchedNamesOnLine.add(drug.name);
               meds.push({
                 name: drug.name,
                 category: drug.category,
@@ -4134,7 +4423,6 @@
                 raw: line
               });
               matchedCanonical = true;
-              break;
             }
           }
           // Fallback generic HIS drug parser so uncatalogued medications are never silently dropped
@@ -4283,6 +4571,7 @@
         let suggestedAllergy = null;    // { value, snippet }
         const diagnosisHistory = [];
         let dischargeRx = null;
+        const droppedLines = [];
         const daysMap = new Map();
 
         const getOrCreateDay = (dateKey, dateLabel) => {
@@ -4429,7 +4718,7 @@
           }
 
           // Extract concise ward-round bullets — keep EVERY visit with timestamp prefix, prioritizing positive/abnormal findings
-          const bullets = compactWardRoundClauses(dbText);
+          const bullets = compactWardRoundClauses(dbText, droppedLines);
           if (bullets.length > 0) {
             const ABNORMAL_TAG_REGEX = /(đau bụng|nôn\b|ói\b|co giật|li bì|lơ mơ|vật vã|tím\b|khó thở|rút lõm|ran\b|rale|khò khè|giảm thông khí|xuất huyết|chấm xh|chảy máu|mạch\s*(?:nhanh|nhẹ|yếu|chậm|khó bắt)|refill\s*(?:[>=≥]|[3-9]\s*s|chậm|kéo)|gan\s*to|lách\s*to|tiêu\s*(?:lỏng|chảy|máu)|phân\s*máu|uống kém|bỏ bú|sốt cao)/i;
             const formattedBullets = bullets.map((b) => {
@@ -4441,7 +4730,31 @@
               day.clinicalSummary.push(entryLine);
             }
           }
-          if (dbText) day.rawLines.push(...sec.dienBien);
+          if (dbText) {
+            day.rawLines.push(...sec.dienBien);
+            sec.dienBien.forEach((rawL) => {
+              const lowL = String(rawL || '').toLowerCase();
+              for (const kw of RED_FLAG_KEYWORDS) {
+                const idx = lowL.indexOf(kw);
+                if (idx !== -1) {
+                  const before = lowL.slice(Math.max(0, idx - 14), idx);
+                  if (!/(?:không|chưa|hết)\s+(?:có\s+|thấy\s+)?$/i.test(before) && !day.redFlags.includes(kw)) {
+                    day.redFlags.push(kw);
+                  }
+                }
+              }
+              const spM = rawL.match(/Sp[O0]2\s*[:=]?\s*(\d{2,3})\s*%?/i);
+              if (spM && parseInt(spM[1], 10) < 95) {
+                const tag = `SpO2 ${spM[1]}%`;
+                if (!day.redFlags.includes(tag)) day.redFlags.push(tag);
+              }
+              const tstM = rawL.match(/(?:\bTST\b|Tần\s*số\s*thở|Thở(?:\s*đều)?)\s*[:=]?\s*(\d{2,3})\s*l\s*\/\s*p/i);
+              if (tstM && parseInt(tstM[1], 10) >= 50) {
+                const tag = `Thở nhanh ${tstM[1]} l/p`;
+                if (!day.redFlags.includes(tag)) day.redFlags.push(tag);
+              }
+            });
+          }
 
           // Parse medications — separate Discharge Rx from Inpatient Daily Orders
           const hasLargeDischargeQty = sec.yLenh.some((l) => {
@@ -4461,7 +4774,7 @@
             sec.yLenhKhac.forEach((l) => {
               const clean = l.replace(/^[-–•]\s*/, '').trim();
               if (/^Tái khám/i.test(clean)) dischargeRx.followUp = clean;
-              else if (/^(?:Ngưng|Hủy)\s+y\s+lệnh/i.test(clean)) day.cancelNotes.push(clean);
+              else if (/^(?:Ngưng|Ngừng|Hủy|Cắt|Dừng)\b/i.test(clean)) day.cancelNotes.push(clean);
               else if (clean && !dischargeRx.items.includes(clean)) dischargeRx.items.push(clean);
             });
           } else {
@@ -4535,6 +4848,7 @@
           strippedServicesCount,
           diagnosisHistory,
           dischargeRx,
+          droppedLines,
           suggestedFeverOnset,
           suggestedAllergy
         };
@@ -4910,7 +5224,7 @@
 
       function splitFullMedicalRecordBlocks(rawText) {
         const text = String(rawText || '').replace(/\r\n/g, '\n');
-        const headerRe = /^\s*\*{3}\s*([^\n*]+?)\s*(?:\*{3})?\s*$/gm;
+        const headerRe = /^\s*\*{2,}\s*([^\n*]+?)\s*(?:\*{2,})?\s*$/gm;
         const matches = [];
         let m;
         while ((m = headerRe.exec(text)) !== null) {
@@ -4987,43 +5301,69 @@
         return items;
       }
 
+      const HISTORY_SUB_HEADER_RE = /^(?:Tiền\s*sử\s*(?:dị\s*ứng|bệnh\s*lý|bản\s*thân|gia\s*đình|sản\s*khoa|nội\s*khoa|ngoại\s*khoa|hút\s*thuốc(?:\s*lá)?|khác)?|Dị\s*ứng|Gia\s*đình|Hút\s*thuốc)\s*:\s*/i;
+
+      function isNormalHistoryFragment(frag) {
+        const raw = String(frag || '').trim();
+        if (!raw) return true;
+        // Rác parser cũ khi dòng Dị ứng bị để trống và nối nhầm tiêu đề dòng sau
+        if (/^dị\s*ứng\s+(?:khám|trẻ\s*tỉnh|hiện\s*tại|trước\s*đây)$/i.test(raw.replace(/[.:;,\-–]+$/g, '').trim())) {
+          return true;
+        }
+        const stripped = raw.replace(HISTORY_SUB_HEADER_RE, '').trim();
+        const c = stripped.replace(/[.:;,\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (!c) return true;
+        return /^(?:tiền\s*sử\s*)?(?:không(?:\s+có)?(?:\s+(?:tiền\s*sử|dị\s*ứng|thuốc|thức\s*ăn|co\s*giật(?:\s*do\s*sốt)?|bệnh\s*lý|bất\s*thường|hút(?:\s*thuốc(?:\s*lá)?)?|rõ|gì|ghi\s*nhận|phát\s*hiện|trước\s*đây))*(?:\s+(?:bất\s*thường|đặc\s*biệt|khác|rõ|trước\s*đây))*|chưa(?:\s+có)?\s*(?:dị\s*ứng(?:\s*(?:thuốc|thức\s*ăn|trước\s*đây))*|(?:ghi\s*nhận|phát\s*hiện|thấy|rõ)(?:\s+(?:tiền\s*sử|dị\s*ứng|thuốc|thức\s*ăn|bệnh\s*lý|bất\s*thường|gì|rõ|trước\s*đây))*(?:\s+(?:bất\s*thường|đặc\s*biệt|khác|trước\s*đây))*)|bình\s*thường|khỏe(?:\s*mạnh)?|bt|ko)$/i.test(c);
+      }
+
+      function sanitizeAbnormalHistoryParts(rawText, defaultPrefix = '') {
+        if (!rawText) return [];
+        const majorParts = String(rawText)
+          .replace(/\r\n/g, '\n')
+          .split(/(?=\bTiền\s*sử\s*(?:dị\s*ứng|bệnh\s*lý|bản\s*thân|gia\s*đình|sản\s*khoa|nội\s*khoa|ngoại\s*khoa|hút\s*thuốc(?:\s*lá)?|khác)?\s*:)|\s*;\s*|\n+/i)
+          .map((s) => s.trim())
+          .filter(Boolean);
+        const kept = [];
+        for (const part of majorParts) {
+          if (isNormalHistoryFragment(part)) continue;
+          const isAllergySub = /^(?:Tiền\s*sử\s*)?Dị\s*ứng\s*:/i.test(part);
+          const isFamilySub = /^(?:Tiền\s*sử\s*)?Gia\s*đình\s*:/i.test(part);
+          const cleaned = part.replace(HISTORY_SUB_HEADER_RE, '').replace(/^[.;,\-–\s]+|[.;,\s]+$/g, '').trim();
+          if (!cleaned || isNormalHistoryFragment(cleaned)) continue;
+          let finalText = cleaned;
+          // Chỉ tách theo dấu "/" khi ít nhất 1 vế là câu phủ định bình thường (tránh cắt nhầm "3 lần/năm", "19/6/26")
+          if (finalText.includes('/') && !/\d{1,2}\/\d{1,2}/.test(finalText)) {
+            const slashParts = finalText.split(/\s*\/\s*/).map((x) => x.trim()).filter(Boolean);
+            if (slashParts.length > 1 && slashParts.some((x) => isNormalHistoryFragment(x))) {
+              const keptSlash = slashParts.filter((x) => !isNormalHistoryFragment(x));
+              if (keptSlash.length === 0) continue;
+              finalText = keptSlash.join(', ');
+            }
+          }
+          if (!finalText.includes(':') && !/\d{1,2}\/\d{1,2}/.test(finalText)) {
+            const subFrags = finalText.split(/\s*,\s*/).map((x) => x.trim()).filter((x) => x && !isNormalHistoryFragment(x));
+            if (subFrags.length === 0) continue;
+            finalText = subFrags.join(', ');
+          }
+          const prefix = isAllergySub ? 'Dị ứng: ' : (isFamilySub ? 'Gia đình: ' : defaultPrefix);
+          const prefixKey = prefix.toLowerCase().replace(/:\s*$/, '').trim();
+          if (prefix && !finalText.toLowerCase().startsWith(prefixKey)) {
+            kept.push(`${prefix}${finalText}`);
+          } else {
+            kept.push(finalText);
+          }
+        }
+        return kept;
+      }
+
       function extractAbnormalHistoryFromClinicalNotes(clinicalText) {
         if (!clinicalText) return [];
         const items = [];
         const lines = String(clinicalText).split('\n');
-        const SUB_HEADER_RE = /^(?:Tiền\s*sử\s*(?:dị\s*ứng|bệnh\s*lý|bản\s*thân|gia\s*đình|sản\s*khoa|nội\s*khoa|ngoại\s*khoa|khác)?|Dị\s*ứng)\s*:\s*/i;
-        const isNormalFrag = (frag) => {
-          const stripped = String(frag || '').replace(SUB_HEADER_RE, '').trim();
-          const c = stripped.replace(/[.:;\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-          if (!c || c.length < 3) return true;
-          return /^(?:không(?:\s+có)?(?:\s+(?:tiền\s*sử|dị\s*ứng|co\s*giật|bệnh\s*lý|bất\s*thường|rõ|gì|ghi\s*nhận|phát\s*hiện))?(?:\s+(?:bất\s*thường|đặc\s*biệt|khác))*|chưa(?:\s+có)?\s*(?:ghi\s*nhận|phát\s*hiện|thấy)(?:\s+(?:tiền\s*sử|dị\s*ứng|bệnh\s*lý|bất\s*thường|gì|rõ))*(?:\s+(?:bất\s*thường|đặc\s*biệt|khác))*|bình\s*thường|khỏe\s*mạnh|bt)$/i.test(c);
-        };
         for (const line of lines) {
           const m = line.match(/^\s*(?:-\s*)?Tiền\s*sử\s*(?:bản\s*thân|bệnh\s*lý|dị\s*ứng)?\s*:\s*(.+)$/i);
           if (!m) continue;
-          const rawVal = m[1].trim();
-          if (!rawVal) continue;
-          // Split by inline sub-headers ("Tiền sử dị ứng:", "Tiền sử bệnh lý:") and semicolons first
-          const majorParts = rawVal
-            .split(/(?=\bTiền\s*sử\s*(?:dị\s*ứng|bệnh\s*lý|bản\s*thân|gia\s*đình|sản\s*khoa|nội\s*khoa|ngoại\s*khoa)\s*:)|\s*;\s*/i)
-            .map((s) => s.trim())
-            .filter(Boolean);
-          const keptParts = [];
-          for (const part of majorParts) {
-            const isAllergySub = /^Tiền\s*sử\s*dị\s*ứng\s*:/i.test(part);
-            const cleaned = part.replace(SUB_HEADER_RE, '').replace(/^[.;,\-–\s]+|[.;,\s]+$/g, '').trim();
-            if (!cleaned || isNormalFrag(cleaned)) continue;
-            // If comma-separated short clauses without dates/colons, filter out normal sub-clauses
-            if (!cleaned.includes(':') && !/\d{1,2}\/\d{1,2}/.test(cleaned)) {
-              const subFrags = cleaned.split(/\s*,\s*/).map((x) => x.trim()).filter((x) => x && !isNormalFrag(x));
-              if (subFrags.length > 0) {
-                const joined = subFrags.join(', ');
-                keptParts.push(isAllergySub && !/^dị\s*ứng/i.test(joined) ? `Dị ứng: ${joined}` : joined);
-              }
-            } else {
-              keptParts.push(isAllergySub && !/^dị\s*ứng/i.test(cleaned) ? `Dị ứng: ${cleaned}` : cleaned);
-            }
-          }
+          const keptParts = sanitizeAbnormalHistoryParts(m[1].trim());
           if (keptParts.length > 0) items.push(keptParts.join('; '));
         }
         return items;
@@ -5031,13 +5371,14 @@
 
       function mergeUniqueHistoryStrings(...lists) {
         const out = [];
+        const seen = new Set();
+        const normKey = (s) => String(s || '').toLowerCase().replace(/[.:;,\-–]+$/g, '').replace(/\s+/g, ' ').trim();
         lists.flat().forEach((raw) => {
           if (!raw) return;
-          String(raw).split(/\s*;\s*/).forEach((part) => {
-            const p = part.trim();
-            if (!p) return;
-            const low = p.toLowerCase();
-            if (!out.some((x) => x.toLowerCase() === low || x.toLowerCase().includes(low))) {
+          sanitizeAbnormalHistoryParts(raw).forEach((p) => {
+            const key = normKey(p);
+            if (key && !seen.has(key)) {
+              seen.add(key);
               out.push(p);
             }
           });
@@ -5392,6 +5733,7 @@
             keptProceduresCount: (labRes ? labRes.keptProceduresCount : 0) || 0,
             diagnosisHistory: diagHist,
             dischargeRx: clinRes ? clinRes.dischargeRx : null,
+            droppedLines: (clinRes && Array.isArray(clinRes.droppedLines)) ? clinRes.droppedLines : [],
             extractedHistoryText: extraHist,
             suggestedFeverOnset: (clinRes && clinRes.suggestedFeverOnset) || (labRes && labRes.suggestedFeverOnset) || null,
             suggestedAllergy: extraHist ? { value: extraHist, source: 'Hồ sơ tổng hợp' } : ((clinRes && clinRes.suggestedAllergy) || null),
@@ -5437,6 +5779,7 @@
             keptProceduresCount: 0,
             diagnosisHistory: clin.diagnosisHistory,
             dischargeRx: clin.dischargeRx,
+            droppedLines: Array.isArray(clin.droppedLines) ? clin.droppedLines : [],
             suggestedFeverOnset: clin.suggestedFeverOnset,
             suggestedAllergy: clin.suggestedAllergy,
             skippedDates,
@@ -5461,6 +5804,7 @@
           const summarized = summarizeDayBlock(block);
           const hasAnyData = Object.keys(summarized.labs || {}).length > 0
             || (summarized.imaging || []).length > 0
+            || (summarized.unknownLabs || []).length > 0
             || (summarized.clinicalSummary || []).length > 0
             || (summarized.antibiotics || []).length > 0;
           if (!hasAnyData) continue;
@@ -5808,11 +6152,21 @@
         });
       }
 
+      function getLocalTodayDateKey() {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+      }
+
       function computeAntibioticStats(patient) {
-        const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+        const allDays = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+        const todayKey = getLocalTodayDateKey();
+        // Chỉ đếm các ngày đã và đang dùng tới hôm nay (không cộng dồn y lệnh đặt trước cuối tuần/nghỉ lễ ở tương lai)
+        const elapsedDays = allDays.filter((d) => !d.dateKey || d.dateKey <= todayKey);
+        const days = elapsedDays.length > 0 ? elapsedDays : allDays;
         const abMap = new Map();
 
-        // Find the latest day that actually contains medication orders (so lab-only days don't mark active antibiotics as stopped)
+        // Find the latest elapsed day that actually contains medication orders (so lab-only days or future pre-orders don't misclassify active antibiotics)
         let latestMedDayKey = null;
         days.forEach((day) => {
           const hasMedOrder = (day.antibiotics && day.antibiotics.length > 0)
@@ -5896,9 +6250,14 @@
       }
 
       function getLatestSupportMeds(patient) {
-        const days = patient.days || [];
+        const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
         if (days.length === 0) return [];
-        return days[days.length - 1].supportMeds || [];
+        for (let i = days.length - 1; i >= 0; i--) {
+          if (Array.isArray(days[i].supportMeds) && days[i].supportMeds.length > 0) {
+            return days[i].supportMeds;
+          }
+        }
+        return [];
       }
 
       function getAllImaging(patient) {
@@ -6060,17 +6419,19 @@
       // --- Rendering ---
 
       function updateShiftHeaderBadge() {
-        const badge = document.getElementById('shift-header-badge');
-        if (!badge) return;
         const onCallCount = state.patients.filter((p) => p.onCall).length;
         const pendingTodos = ((state.shiftNotebook && state.shiftNotebook.todos) || []).filter((t) => !t.done).length;
         const total = onCallCount + pendingTodos;
-        if (total > 0) {
-          badge.textContent = String(total);
-          badge.classList.remove('hidden');
-        } else {
-          badge.classList.add('hidden');
-        }
+        ['shift-header-badge', 'mobile-shift-badge'].forEach((id) => {
+          const badge = document.getElementById(id);
+          if (!badge) return;
+          if (total > 0) {
+            badge.textContent = String(total);
+            badge.classList.remove('hidden');
+          } else {
+            badge.classList.add('hidden');
+          }
+        });
       }
 
       function renderShiftNotebookModal() {
@@ -6251,15 +6612,30 @@
         return 0;
       }
 
+      function getScopedPatients() {
+        const pts = state.patients || [];
+        const selRooms = Array.isArray(state.selectedRooms) ? state.selectedRooms : [];
+        if (state.wardScope === 'mine' && selRooms.length > 0) {
+          return pts.filter((p) => selRooms.includes(p.room));
+        }
+        return pts;
+      }
+
       function getFilteredPatients() {
         const q = state.searchQuery.trim().toLowerCase();
         const selRooms = Array.isArray(state.selectedRooms) ? state.selectedRooms : [];
         const alertFilter = state.clinicalAlertFilter || 'all';
         return state.patients.filter((p) => {
-          if (selRooms.length > 0 && !selRooms.includes(p.room)) return false;
+          if (state.wardScope === 'mine' && selRooms.length > 0 && !selRooms.includes(p.room)) return false;
           if (alertFilter !== 'all') {
             if (alertFilter === 'on_call') {
               if (!p.onCall) return false;
+            } else if (alertFilter === 'sxh') {
+              if (!p.isDengue) return false;
+            } else if (alertFilter === 'alerts') {
+              const fl = getClinicalAlertFlags(p);
+              const isStale = !p.lastIngestAt || (Date.now() - p.lastIngestAt > 24 * 3600 * 1000);
+              if (!fl.longFever && !fl.longAbx && !isStale) return false;
             } else {
               const fl = getClinicalAlertFlags(p);
               if (alertFilter === 'long_fever' && !fl.longFever) return false;
@@ -6317,11 +6693,9 @@
 
       function renderRoomFilters() {
         const bar = document.getElementById('room-filter-bar');
-        const collapseLabel = document.getElementById('label-room-collapse');
+        if (!bar) return;
         const stats = getRoomStatsList();
         const rooms = stats.map((st) => st.room);
-        const statsByRoom = new Map(stats.map((st) => [st.room, st]));
-
         if (Array.isArray(state.selectedRooms)) {
           const valid = state.selectedRooms.filter((r) => rooms.includes(r));
           if (valid.length !== state.selectedRooms.length) {
@@ -6332,107 +6706,137 @@
           state.selectedRooms = [];
         }
 
-        const isCollapsed = Boolean(state.roomFilterCollapsed);
-        if (collapseLabel) {
-          collapseLabel.textContent = isCollapsed
-            ? (state.selectedRooms.length > 0 ? `Chọn phòng (${state.selectedRooms.length}) ▼` : 'Mở rộng ▼')
-            : 'Thu gọn ▲';
+        // Compact active room pill only (full room map lives in Center Command View)
+        if (state.wardScope === 'mine' && state.selectedRooms.length > 0) {
+          const sortedSel = [...state.selectedRooms].sort(compareRoomsAsc);
+          bar.innerHTML = sortedSel.slice(0, 3).map((r) =>
+            `<button type="button" data-room-filter="${escapeHtml(r)}" title="Bấm để bỏ lọc phòng ${escapeHtml(r)}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-bold bg-teal-50 text-[#0F766E] border border-teal-200 hover:bg-teal-100 shrink-0 tabular-nums">${escapeHtml(r)} <span class="opacity-70">×</span></button>`
+          ).join('') + (sortedSel.length > 3 ? `<span class="text-[10px] font-bold text-teal-700 shrink-0">+${sortedSel.length - 3}</span>` : '') +
+            `<button type="button" data-room-filter="ALL" class="px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-400 hover:text-slate-700 shrink-0">Toàn khoa</button>`;
+        } else {
+          const filteredCount = getFilteredPatients().length;
+          bar.innerHTML = `<span class="text-[11px] font-semibold text-slate-500 tabular-nums truncate">Toàn khoa · ${filteredCount} BN</span>`;
         }
-
-        // Collapsed: show ONLY 1 compact row of selected rooms (or Tất cả)
-        if (isCollapsed) {
-          if (state.selectedRooms.length === 0) {
-            const sxhRoomCount = stats.filter((st) => st.dengueCount > 0).length;
-            bar.innerHTML = `
-              <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold bg-teal-600 text-white">Tất cả (${state.patients.length} BN)</span>
-              ${sxhRoomCount > 0 ? `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-300"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>${sxhRoomCount} phòng SXH</span>` : ''}
-            `;
-          } else {
-            const sortedSel = [...state.selectedRooms].sort(compareRoomsAsc);
-            bar.innerHTML = sortedSel.map((r) => {
-              const st = statsByRoom.get(r) || { count: 0, dengueCount: 0 };
-              const hasDengue = st.dengueCount > 0;
-              const cls = hasDengue
-                ? 'bg-amber-500 text-white border-amber-600 hover:bg-amber-600'
-                : 'bg-teal-600 text-white border-teal-600 hover:bg-teal-700';
-              const dot = hasDengue ? '<span class="w-1.5 h-1.5 rounded-full bg-white mr-1"></span>' : '';
-              return `<button type="button" data-room-filter="${escapeHtml(r)}" title="Bấm để bỏ lọc phòng ${escapeHtml(r)}" class="inline-flex items-center px-2 py-1 rounded-lg text-xs font-semibold border transition ${cls}">${dot}${escapeHtml(r)} (${st.count}) <span class="ml-1 opacity-80">×</span></button>`;
-            }).join('') + `<button type="button" data-room-filter="ALL" class="px-2 py-1 rounded-lg text-[11px] font-semibold text-slate-500 hover:text-teal-700 hover:bg-slate-100 transition">Tất cả</button>`;
-          }
-          return;
-        }
-
-        // Expanded: auto-wrapping grid of ALL rooms (no horizontal scroll!)
-        const isAllActive = state.selectedRooms.length === 0;
-        const allCls = isAllActive
-          ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
-          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50';
-
-        const roomButtons = stats.map((st) => {
-          const active = state.selectedRooms.includes(st.room);
-          const hasDengue = st.dengueCount > 0;
-          let cls = '';
-          if (hasDengue) {
-            cls = active
-              ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
-              : 'bg-amber-50 text-amber-900 border-amber-400 hover:bg-amber-100';
-          } else {
-            cls = active
-              ? 'bg-teal-600 text-white border-teal-600 shadow-xs'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50';
-          }
-          const dotHtml = hasDengue
-            ? `<span class="inline-block w-1.5 h-1.5 rounded-full ${active ? 'bg-white' : 'bg-amber-500'} mr-1"></span>`
-            : '';
-          const checkHtml = active ? '✓ ' : '';
-          const titleAttr = hasDengue
-            ? ` title="Phòng ${escapeHtml(st.room)} có ${st.dengueCount} BN Sốt xuất huyết"`
-            : '';
-          return `<button type="button" data-room-filter="${escapeHtml(st.room)}"${titleAttr} class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${cls}">${dotHtml}${checkHtml}${escapeHtml(st.room)} (${st.count})</button>`;
-        }).join('');
-
-        bar.innerHTML = `<button type="button" data-room-filter="ALL" class="inline-flex items-center px-2.5 py-1 rounded-lg text-xs font-semibold border transition ${allCls}">Tất cả (${state.patients.length})</button>${roomButtons}`;
       }
 
       function renderClinicalAlertFilterBar() {
         const bar = document.getElementById('clinical-alert-filter-bar');
         if (!bar) return;
-        const selRooms = Array.isArray(state.selectedRooms) ? state.selectedRooms : [];
-        const basePts = selRooms.length > 0
-          ? state.patients.filter((p) => selRooms.includes(p.room))
-          : state.patients;
+        const basePts = getScopedPatients();
         let onCallCnt = 0;
-        let feverCnt = 0;
-        let abxCnt = 0;
+        let sxhCnt = 0;
+        let alertTotalCnt = 0;
         basePts.forEach((p) => {
           if (p.onCall) onCallCnt++;
+          if (p.isDengue) sxhCnt++;
           const fl = getClinicalAlertFlags(p);
-          if (fl.longFever) feverCnt++;
-          if (fl.longAbx) abxCnt++;
+          const isStale = !p.lastIngestAt || (Date.now() - p.lastIngestAt > 24 * 3600 * 1000);
+          if (fl.longFever || fl.longAbx || isStale) alertTotalCnt++;
         });
         const cur = state.clinicalAlertFilter || 'all';
         const mkChip = (val, label, activeCls) => {
           const isOn = cur === val;
-          return `<button type="button" data-alert-filter="${val}" class="px-2 py-0.5 rounded-full font-semibold border transition ${isOn ? activeCls : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${label}</button>`;
+          return `<button type="button" data-alert-filter="${val}" class="px-2.5 py-1 rounded-lg font-semibold border transition shrink-0 tabular-nums ${isOn ? activeCls : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${label}</button>`;
         };
+        const mineActive = state.wardScope === 'mine';
+        const mobileScopeChip = `<button type="button" data-toggle-scope-mobile="1" class="lg:hidden px-2.5 py-1 rounded-lg font-semibold border transition shrink-0 ${mineActive ? 'bg-[#0F766E] text-white border-[#0F766E]' : 'bg-white text-slate-600 border-slate-200'}">Phòng tôi${state.selectedRooms.length ? ` (${state.selectedRooms.length})` : ''}</button>`;
         bar.innerHTML = [
-          mkChip('all', 'Tất cả', 'bg-slate-800 text-white border-slate-800'),
-          mkChip('on_call', `🌙 Tua trực${onCallCnt ? ` (${onCallCnt})` : ''}`, 'bg-indigo-600 text-white border-indigo-600'),
-          mkChip('long_fever', `🔥 Sốt ≥5N${feverCnt ? ` (${feverCnt})` : ''}`, 'bg-orange-600 text-white border-orange-600'),
-          mkChip('long_abx', `💊 KS ≥5N${abxCnt ? ` (${abxCnt})` : ''}`, 'bg-amber-600 text-white border-amber-600')
+          mkChip('all', 'Tất cả', 'bg-slate-900 text-white border-slate-900'),
+          mobileScopeChip,
+          mkChip('sxh', `SXH${sxhCnt ? ` ${sxhCnt}` : ''}`, 'bg-rose-600 text-white border-rose-600'),
+          mkChip('on_call', `Trực${onCallCnt ? ` ${onCallCnt}` : ''}`, 'bg-indigo-600 text-white border-indigo-600'),
+          mkChip('alerts', `Cảnh báo${alertTotalCnt ? ` ${alertTotalCnt}` : ''}`, 'bg-amber-600 text-white border-amber-600')
         ].join('');
+      }
+
+      function getPatientLiveSummaryLine(p) {
+        const days = (p.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+        const latestDay = days.length > 0 ? days[days.length - 1] : null;
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const fmtTs = (ts) => {
+          if (!ts) return '';
+          const dt = new Date(ts);
+          const sameDay = dt.toDateString() === new Date().toDateString();
+          return sameDay ? `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}` : `${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
+        };
+        const timeTag = fmtTs(p.lastIngestAt);
+
+        let lastHct = null, lastPlt = null, prevHct = null;
+        days.forEach((d) => {
+          if (d.labs && d.labs.hct !== undefined) {
+            prevHct = lastHct;
+            lastHct = Number(d.labs.hct);
+          }
+          if (d.labs && d.labs.plt !== undefined) {
+            lastPlt = Number(d.labs.plt);
+          }
+        });
+        if (p.isDengue && (lastHct !== null || lastPlt !== null)) {
+          const bits = [];
+          if (lastHct !== null) {
+            const arrow = prevHct !== null && lastHct > prevHct + 1 ? ' ↑' : (prevHct !== null && lastHct < prevHct - 1 ? ' ↓' : '');
+            bits.push(`Hct ${lastHct}%${arrow}`);
+          }
+          if (lastPlt !== null) bits.push(`PLT ${lastPlt}`);
+          if (timeTag) bits.push(timeTag);
+          return bits.join(' · ');
+        }
+
+        const abStats = computeAntibioticStats(p).filter((a) => a.isActive);
+        if (abStats.length > 0) {
+          const mainAb = abStats.sort((a, b) => b.days - a.days)[0];
+          const shortAb = mainAb.name.replace('Amoxicilin + acid clavulanic', 'Amox-Clav').split(' ')[0];
+          const bits = [`${shortAb} N${mainAb.days}`];
+          if (latestDay && latestDay.feverStatus) bits.push(latestDay.feverStatus);
+          else if (latestDay && latestDay.maxTemp) bits.push(`${latestDay.maxTemp}°C`);
+          else if (timeTag) bits.push(timeTag);
+          return bits.join(' · ');
+        }
+
+        const bits = [];
+        if (latestDay && latestDay.labs) {
+          if (latestDay.labs.crp !== undefined) bits.push(`CRP ${latestDay.labs.crp}`);
+          else if (latestDay.labs.wbc !== undefined) bits.push(`WBC ${latestDay.labs.wbc}`);
+        }
+        if (latestDay && latestDay.feverStatus) bits.push(latestDay.feverStatus);
+        else if (latestDay && latestDay.maxTemp) bits.push(`Sốt ${latestDay.maxTemp}°C`);
+        if (timeTag) bits.push(timeTag);
+        if (bits.length === 0) return days.length > 0 ? `N${days.length} · Chưa có XN` : 'Chưa nạp hồ sơ';
+        return bits.join(' · ');
+      }
+
+      function getPatientTopPriorityBadge(p) {
+        const feverInfo = p.feverOnset ? computeFeverTimeline(p.feverOnset, p.feverOnsetPeriod, p.feverOnsetExactTime) : null;
+        const alertFlags = getClinicalAlertFlags(p);
+        if (p.isDengue && feverInfo && feverInfo.illnessDay >= 3 && feverInfo.illnessDay <= 6) {
+          return { label: `SXH N${feverInfo.illnessDay}`, pillCls: 'bg-rose-50 text-rose-700 border-rose-200', borderCls: 'border-l-rose-500', score: 5 };
+        }
+        if (p.onCall) {
+          return { label: 'TD Trực', pillCls: 'bg-indigo-50 text-indigo-700 border-indigo-200', borderCls: 'border-l-indigo-500', score: 4 };
+        }
+        if (alertFlags.longFever) {
+          return { label: `Sốt N${alertFlags.feverDay}`, pillCls: 'bg-amber-50 text-amber-800 border-amber-200', borderCls: 'border-l-amber-500', score: 3 };
+        }
+        if (alertFlags.longAbx) {
+          return { label: `KS N${alertFlags.maxAbxDay}`, pillCls: alertFlags.isAbx7Plus ? 'bg-red-50 text-red-700 border-red-200' : 'bg-amber-50 text-amber-800 border-amber-200', borderCls: alertFlags.isAbx7Plus ? 'border-l-red-500' : 'border-l-amber-500', score: 2 };
+        }
+        if (p.isDengue) {
+          return { label: `SXH${feverInfo && feverInfo.illnessDay ? ` N${feverInfo.illnessDay}` : ''}`, pillCls: 'bg-rose-50/70 text-rose-700 border-rose-200', borderCls: 'border-l-rose-400', score: 2 };
+        }
+        return { label: '', pillCls: '', borderCls: 'border-l-transparent', score: 0 };
       }
 
       function renderPatientList() {
         updatePatientSortButton();
         renderClinicalAlertFilterBar();
+        renderRoomFilters();
         const listEl = document.getElementById('patient-list');
         const filtered = getFilteredPatients();
 
         if (filtered.length === 0) {
           listEl.innerHTML = `
             <div class="p-6 text-center text-slate-400">
-              <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-60"></i>
+              <i data-lucide="inbox" class="w-7 h-7 mx-auto mb-2 opacity-50"></i>
               <p class="text-xs font-medium">Chưa có bệnh nhân nào khớp bộ lọc.</p>
             </div>
           `;
@@ -6441,51 +6845,31 @@
 
         listEl.innerHTML = filtered.map((p) => {
           const isSelected = p.id === state.selectedId;
-          const dayCount = (p.days || []).length;
-          const pendingTodos = (p.todos || []).filter((t) => !t.done).length;
-          const feverInfo = p.feverOnset ? computeFeverTimeline(p.feverOnset, p.feverOnsetPeriod, p.feverOnsetExactTime) : null;
-          const alertFlags = getClinicalAlertFlags(p);
-          const dcReady = p.isDengue && evaluateDengueDischarge(p).verdict === 'ready';
+          const badge = getPatientTopPriorityBadge(p);
+          const liveLine = getPatientLiveSummaryLine(p);
+          const hasHandoff = (Array.isArray(p.handoffNotes) && p.handoffNotes.length > 0) || (p.handoffNote && p.handoffNote.trim());
           const cardCls = isSelected
-            ? 'bg-teal-50/80 border-l-4 border-l-teal-600'
-            : 'bg-white hover:bg-slate-50 border-l-4 border-l-transparent';
+            ? 'bg-teal-50/70 border-l-[3px] border-l-[#0F766E]'
+            : `bg-white hover:bg-slate-50/80 border-l-[3px] ${badge.borderCls}`;
 
           return `
             <button type="button" data-select-patient="${escapeHtml(p.id)}"
-              class="w-full text-left px-3.5 py-3 transition flex flex-col gap-1.5 ${cardCls}">
+              class="w-full text-left px-3 py-2.5 transition flex flex-col gap-1 ${cardCls}">
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-xs font-bold shrink-0">${escapeHtml(p.room)}</span>
-                  <span class="text-sm font-bold text-slate-900 truncate">${escapeHtml(maskName(p.name))}</span>
+                  <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-bold shrink-0 tabular-nums">${escapeHtml(p.room || '—')}</span>
+                  <span class="text-[13px] font-bold text-slate-900 truncate">${escapeHtml(maskName(p.name))}</span>
+                  ${p.age ? `<span class="text-[11px] text-slate-400 shrink-0 hidden sm:inline">· ${escapeHtml(p.age)}</span>` : ''}
                 </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  ${p.onCall ? '<span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 text-[10px] font-bold" title="Đang theo dõi trong tua trực">🌙</span>' : ''}
-                  ${p.handoffNote && p.handoffNote.trim() ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold" title="${escapeHtml(p.handoffNote)}">📌</span>` : ''}
-                  ${alertFlags.longFever ? `<span class="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-bold" title="Sốt kéo dài ≥ 5 ngày">🔥 Sốt N${alertFlags.feverDay}</span>` : ''}
-                  ${alertFlags.longAbx ? `<span class="px-1.5 py-0.5 rounded ${alertFlags.isAbx7Plus ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'} text-[10px] font-bold" title="${escapeHtml(alertFlags.abxNames.join(', '))}">💊 KS N${alertFlags.maxAbxDay}</span>` : ''}
-                  ${p.isDengue ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">SXH</span>' : ''}
+                <div class="flex items-center gap-1 shrink-0">
+                  ${hasHandoff ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500" title="Có ghi chú bàn giao"></span>' : ''}
+                  ${badge.label ? `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold leading-none tabular-nums ${badge.pillCls}">${escapeHtml(badge.label)}</span>` : ''}
                 </div>
               </div>
               <p class="text-xs text-slate-600 line-clamp-1">${escapeHtml(p.diagnosis || 'Chưa ghi chẩn đoán')}</p>
-              <div class="flex items-center justify-end text-[11px] text-slate-500">
-                <div class="flex items-center gap-1.5">
-                  ${feverInfo
-                    ? `<span class="font-bold ${p.isDengue && feverInfo.illnessDay >= 3 && feverInfo.illnessDay <= 6 ? 'text-rose-600' : 'text-teal-700'}">${escapeHtml(feverInfo.stageShortLabel)}</span>${dcReady ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">Sẵn sàng RV</span>' : ''}`
-                    : `<span class="font-semibold text-teal-700">${dayCount > 0 ? `N${dayCount}` : 'Chưa nạp'}</span>`}
-                  ${(() => {
-                    const ts = p.lastIngestAt || null;
-                    if (!ts) return '';
-                    const hrs = (Date.now() - ts) / 3600000;
-                    const dt = new Date(ts);
-                    const sameDay = dt.toDateString() === new Date().toDateString();
-                    const pad2 = (n) => String(n).padStart(2, '0');
-                    const lbl = sameDay
-                      ? `${pad2(dt.getHours())}:${pad2(dt.getMinutes())}`
-                      : `${pad2(dt.getDate())}/${pad2(dt.getMonth() + 1)}`;
-                    const tone = hrs >= 24 ? 'bg-rose-50 text-rose-700' : hrs >= 12 ? 'bg-amber-50 text-amber-800' : 'bg-emerald-50 text-emerald-700';
-                    return `<span class="px-1.5 py-0.5 rounded ${tone} font-medium" title="Nạp dữ liệu mới nhất lúc ${dt.toLocaleString('vi-VN')}">Nạp ${lbl}</span>`;
-                  })()}
-                </div>
+              <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 tabular-nums">
+                <span class="truncate font-medium">${escapeHtml(liveLine)}</span>
+                ${p.age ? `<span class="text-[10px] text-slate-400 shrink-0 sm:hidden">${escapeHtml(p.age)}</span>` : ''}
               </div>
             </button>
           `;
@@ -6498,11 +6882,37 @@
         if (key === 'wbc') return v > 15 ? 'high' : (v < 4 ? 'low' : 'normal');
         if (key === 'neu') return v > 70 ? 'high' : 'normal';
         if (key === 'lym') return v > 70 ? 'high' : (v < 15 ? 'low' : 'normal');
-        if (key === 'hgb') return v < 110 ? 'low' : 'normal';
+        if (key === 'hgb') return v < 80 ? 'critical' : (v < 110 ? 'low' : 'normal');
         if (key === 'hct') return v >= 42 ? 'high' : (v < 30 ? 'low' : 'normal');
         if (key === 'plt') return v < 50 ? 'critical' : (v < 150 ? 'low' : 'normal');
-        if (key === 'crp') return v > 10 ? 'high' : 'normal';
+        if (key === 'crp') return v >= 100 ? 'critical' : (v > 10 ? 'high' : 'normal');
+        if (key === 'pct') return v >= 2.0 ? 'critical' : (v >= 0.5 ? 'high' : 'normal');
         if (key === 'ast' || key === 'alt') return v >= 400 ? 'critical' : (v > 50 ? 'high' : 'normal');
+        if (key === 'ggt') return v > 55 ? 'high' : 'normal';
+        if (key === 'bili_t') return v >= 250 ? 'critical' : (v > 21 ? 'high' : 'normal');
+        if (key === 'bili_d') return v > 7 ? 'high' : 'normal';
+        if (key === 'bili_i') return v > 17 ? 'high' : 'normal';
+        if (key === 'albumin') return v < 25 ? 'critical' : (v < 35 ? 'low' : 'normal');
+        if (key === 'protein_t') return v < 60 ? 'low' : (v > 82 ? 'high' : 'normal');
+        if (key === 'ure') return v > 7.5 ? 'high' : 'normal';
+        if (key === 'crea') return v > 90 ? 'high' : 'normal';
+        if (key === 'glu' || key === 'glu_cap') return v < 2.8 ? 'critical' : (v < 3.5 ? 'low' : (v > 11.1 ? 'high' : 'normal'));
+        if (key === 'ca_t') return v < 1.8 ? 'critical' : (v < 2.1 ? 'low' : (v > 2.6 ? 'high' : 'normal'));
+        if (key === 'ca_i') return v < 0.9 ? 'critical' : (v < 1.1 ? 'low' : (v > 1.35 ? 'high' : 'normal'));
+        if (key === 'troponin_ths') return v >= 52 ? 'critical' : (v > 14 ? 'high' : 'normal');
+        if (key === 'na') return (v < 125 || v > 155) ? 'critical' : (v < 135 ? 'low' : (v > 145 ? 'high' : 'normal'));
+        if (key === 'k') return (v < 3.0 || v > 6.0) ? 'critical' : (v < 3.5 ? 'low' : (v > 5.1 ? 'high' : 'normal'));
+        if (key === 'cl') return v < 96 ? 'low' : (v > 107 ? 'high' : 'normal');
+        if (key === 'pt_pct') return v < 50 ? 'critical' : (v < 70 ? 'low' : 'normal');
+        if (key === 'inr') return v >= 2.0 ? 'critical' : (v > 1.25 ? 'high' : 'normal');
+        if (key === 'aptt') return v >= 60 ? 'critical' : (v > 40 ? 'high' : 'normal');
+        if (key === 'fib') return v < 1.5 ? 'critical' : (v < 2.0 ? 'low' : (v > 4.5 ? 'high' : 'normal'));
+        if (key === 'ph_bg') return (v < 7.20 || v > 7.55) ? 'critical' : (v < 7.35 ? 'low' : (v > 7.45 ? 'high' : 'normal'));
+        if (key === 'pco2') return v > 55 ? 'critical' : (v < 35 ? 'low' : (v > 45 ? 'high' : 'normal'));
+        if (key === 'po2') return v < 60 ? 'critical' : (v < 80 ? 'low' : 'normal');
+        if (key === 'hco3') return v < 15 ? 'critical' : (v < 22 ? 'low' : (v > 26 ? 'high' : 'normal'));
+        if (key === 'be') return v < -8 ? 'critical' : (v < -3 ? 'low' : (v > 3 ? 'high' : 'normal'));
+        if (key === 'lactate') return v >= 4.0 ? 'critical' : (v > 2.2 ? 'high' : 'normal');
         return 'normal';
       }
 
@@ -6522,95 +6932,12 @@
         const baselineHct = patient.isDengue ? getEffectiveBaselineHct(patient) : null;
         const latestDayIdx = labDays.length - 1;
 
-        // Core 5 KPI Strip: WBC, Hct, PLT, CRP, AST/ALT
-        const getLatestPair = (key) => {
-          const vals = [];
-          labDays.forEach((d) => {
-            if (d.labs && d.labs[key] !== undefined) vals.push({ val: d.labs[key], dateShort: (d.dateLabel || '').slice(0, 5) });
-          });
-          if (vals.length === 0) return null;
-          return { curr: vals[vals.length - 1], prev: vals.length >= 2 ? vals[vals.length - 2] : null };
-        };
-
-        const kpiCards = [];
-        const buildSingleKpi = (key, label, unit) => {
-          const pair = getLatestPair(key);
-          if (!pair) return;
-          const v = pair.curr.val;
-          const p = pair.prev ? pair.prev.val : null;
-          let dir = classifyLabDirection(key, v);
-          if (key === 'plt' && p !== null && p > 0 && (p - v) / p >= 0.25) dir = 'critical';
-          if (key === 'hct' && patient.isDengue && baselineHct > 0 && ((v - baselineHct) / baselineHct) * 100 >= 20) dir = 'critical';
-          let arrowHtml = '';
-          if (p !== null && v !== p) {
-            const up = v > p;
-            const goodTrend = (key === 'plt' && up) || ((key === 'crp' || key === 'ast' || key === 'alt') && !up);
-            const arrCls = goodTrend ? 'text-emerald-600' : (dir === 'critical' ? 'text-red-700' : 'text-slate-500');
-            arrowHtml = `<span class="text-[11px] font-bold ${arrCls}">${up ? '↑' : '↓'}</span>`;
-          }
-          const cardCls = dir === 'critical'
-            ? 'bg-red-50 border-red-300 text-red-900'
-            : dir === 'high'
-              ? 'bg-rose-50/80 border-rose-200 text-rose-900'
-              : dir === 'low'
-                ? 'bg-indigo-50/80 border-indigo-200 text-indigo-900'
-                : 'bg-slate-50 border-slate-200 text-slate-800';
-          const tagHtml = dir === 'critical'
-            ? '<span class="text-[9px] font-bold px-1 rounded bg-red-600 text-white">!</span>'
-            : dir === 'high'
-              ? '<span class="text-[9px] font-bold text-rose-600">Cao</span>'
-              : dir === 'low'
-                ? '<span class="text-[9px] font-bold text-indigo-600">Thấp</span>'
-                : '';
-          kpiCards.push(`
-            <div class="px-2.5 py-1.5 rounded-xl border ${cardCls} min-w-[76px]">
-              <div class="flex items-center justify-between gap-1 text-[10px] font-bold opacity-80">
-                <span>${label}</span>
-                ${tagHtml}
-              </div>
-              <div class="text-sm font-extrabold leading-tight mt-0.5 flex items-baseline gap-1">
-                <span>${v}</span>${arrowHtml}
-                <span class="text-[9px] font-normal opacity-65">${unit}</span>
-              </div>
-              <div class="text-[9px] opacity-60 mt-0.5">${escapeHtml(pair.curr.dateShort)}</div>
-            </div>
-          `);
-        };
-
-        buildSingleKpi('wbc', 'WBC', 'G/L');
-        buildSingleKpi('hct', 'Hct', '%');
-        buildSingleKpi('plt', 'PLT', 'G/L');
-        buildSingleKpi('crp', 'CRP', 'mg/L');
-        const astPair = getLatestPair('ast');
-        const altPair = getLatestPair('alt');
-        if (astPair || altPair) {
-          const av = astPair ? astPair.curr.val : '—';
-          const lv = altPair ? altPair.curr.val : '—';
-          const maxL = Math.max(astPair ? Number(astPair.curr.val) : 0, altPair ? Number(altPair.curr.val) : 0);
-          const lDir = maxL >= 400 ? 'critical' : (maxL > 50 ? 'high' : 'normal');
-          const lCls = lDir === 'critical' ? 'bg-red-50 border-red-300 text-red-900' : lDir === 'high' ? 'bg-rose-50/80 border-rose-200 text-rose-900' : 'bg-slate-50 border-slate-200 text-slate-800';
-          const lDate = (astPair || altPair).curr.dateShort;
-          kpiCards.push(`
-            <div class="px-2.5 py-1.5 rounded-xl border ${lCls} min-w-[92px]">
-              <div class="flex items-center justify-between gap-1 text-[10px] font-bold opacity-80">
-                <span>AST / ALT</span>
-                ${lDir === 'critical' ? '<span class="text-[9px] font-bold px-1 rounded bg-red-600 text-white">≥400</span>' : lDir === 'high' ? '<span class="text-[9px] font-bold text-rose-600">Tăng</span>' : ''}
-              </div>
-              <div class="text-sm font-extrabold leading-tight mt-0.5">${av} <span class="opacity-40 font-normal">/</span> ${lv}</div>
-              <div class="text-[9px] opacity-60 mt-0.5">${escapeHtml(lDate)} · U/L</div>
-            </div>
-          `);
-        }
-
-        const kpiStripHtml = kpiCards.length > 0 ? `
-          <div class="mb-2.5 flex flex-wrap items-stretch gap-1.5">
-            ${kpiCards.join('')}
-          </div>
+        const kpiStripHtml = `
           <div class="mb-2 flex flex-wrap items-center gap-3 text-[10px] text-slate-500">
             <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-rose-500"></span>Tăng cao</span>
             <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-indigo-500"></span>Giảm thấp</span>
             <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-600"></span>Nguy hiểm (PLT&lt;50 / tụt ≥25% / Hct+20%)</span>
-          </div>` : '';
+          </div>`;
 
         const validLabKeys = new Set(labDays.map((d) => d.dateKey));
         state.selectedLabDates = (state.selectedLabDates || []).filter((k) => validLabKeys.has(k));
@@ -6644,9 +6971,19 @@
         const getLabGroup = (key) => {
           if (['wbc', 'neu', 'lym', 'hgb', 'hct', 'plt'].includes(key)) return 'hema';
           if (['crp', 'pct'].includes(key)) return 'inflam';
+          if (['na', 'k', 'cl'].includes(key)) return 'elec';
+          if (['pt_pct', 'inr', 'aptt', 'fib'].includes(key)) return 'coag';
+          if (['ph_bg', 'pco2', 'po2', 'hco3', 'be', 'lactate'].includes(key)) return 'bg';
           return 'biochem';
         };
-        const groupLabelMap = { hema: 'Huyết học', inflam: 'Chỉ số viêm', biochem: 'Men gan / Sinh hóa' };
+        const groupLabelMap = {
+          hema: 'Huyết học',
+          inflam: 'Chỉ số viêm',
+          biochem: 'Sinh hóa & Gan thận',
+          elec: 'Điện giải đồ',
+          coag: 'Đông máu',
+          bg: 'Khí máu'
+        };
         let lastGroup = null;
 
         const rowsHtml = activeLabDefs.map((def, rowIdx) => {
@@ -8018,27 +8355,504 @@
         });
       }
 
+      function renderWardDashboardHtml() {
+        const allPts = state.patients || [];
+        const pts = getScopedPatients();
+        const now = new Date();
+        const weekdays = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+        const pad = (n) => String(n).padStart(2, '0');
+        const dateStr = `${weekdays[now.getDay()]}, ${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`;
+        const shortDateStr = `${pad(now.getDate())}/${pad(now.getMonth() + 1)}`;
+        const hdrDate = document.getElementById('header-short-date');
+        if (hdrDate) hdrDate.textContent = shortDateStr;
+
+        const isMine = state.wardScope === 'mine';
+        const myRoomsCount = Array.isArray(state.selectedRooms) ? state.selectedRooms.length : 0;
+
+        let sxhTotal = 0;
+        let sxhCriticalPhase = 0;
+        let onCallCount = 0;
+        let alertCount = 0;
+        let longFeverCount = 0;
+        let longAbxCount = 0;
+        let staleCount = 0;
+
+        const priorityRows = [];
+        const sxhRows = [];
+        const staleRows = [];
+        const pendingHandoffs = [];
+        const roomMap = new Map();
+
+        allPts.forEach((p) => {
+          const rm = String(p.room || 'Khác').trim();
+          if (!roomMap.has(rm)) {
+            roomMap.set(rm, { room: rm, count: 0, hasSxh: false, hasOnCall: false, handoffCount: 0 });
+          }
+          const st = roomMap.get(rm);
+          st.count++;
+          if (p.isDengue) st.hasSxh = true;
+          if (p.onCall) st.hasOnCall = true;
+          const nLen = Array.isArray(p.handoffNotes) && p.handoffNotes.length > 0 ? p.handoffNotes.length : (p.handoffNote && p.handoffNote.trim() ? 1 : 0);
+          st.handoffCount += nLen;
+        });
+
+        pts.forEach((p) => {
+          const fl = getClinicalAlertFlags(p);
+          const isStale = !p.lastIngestAt || (Date.now() - p.lastIngestAt > 24 * 3600 * 1000);
+          let dengueDay = null;
+          if (p.isDengue) {
+            sxhTotal++;
+            if (p.feverOnset) {
+              const info = computeFeverTimeline(p.feverOnset, p.feverOnsetPeriod, p.feverOnsetExactTime);
+              if (info && info.illnessDay) {
+                dengueDay = info.illnessDay;
+                if (dengueDay >= 3 && dengueDay <= 6) sxhCriticalPhase++;
+              }
+            }
+          }
+          if (p.onCall) onCallCount++;
+          if (fl.longFever) longFeverCount++;
+          if (fl.longAbx) longAbxCount++;
+          if (isStale) staleCount++;
+          if (fl.longFever || fl.longAbx || isStale) alertCount++;
+
+          const badge = getPatientTopPriorityBadge(p);
+          const liveSummary = getPatientLiveSummaryLine(p);
+          const notes = Array.isArray(p.handoffNotes) && p.handoffNotes.length > 0
+            ? p.handoffNotes
+            : (p.handoffNote && p.handoffNote.trim()
+                ? [{ id: 'legacy-hn', text: p.handoffNote.trim(), at: p.handoffAt || null }]
+                : []);
+          notes.forEach((n) => pendingHandoffs.push({ patient: p, note: n }));
+
+          const rowObj = { p, badge, dengueDay, fl, isStale, liveSummary, noteText: notes.length > 0 ? notes[0].text : '' };
+          if (badge.score > 0 || notes.length > 0) priorityRows.push(rowObj);
+          if (p.isDengue) sxhRows.push(rowObj);
+          if (isStale) staleRows.push(rowObj);
+        });
+
+        priorityRows.sort((a, b) => b.badge.score - a.badge.score || compareRoomsAsc(a.p.room, b.p.room));
+        sxhRows.sort((a, b) => (b.dengueDay || 0) - (a.dengueDay || 0) || compareRoomsAsc(a.p.room, b.p.room));
+        staleRows.sort((a, b) => (a.p.lastIngestAt || 0) - (b.p.lastIngestAt || 0));
+        pendingHandoffs.sort((a, b) => compareRoomsAsc(a.patient.room, b.patient.room) || (b.note.at || 0) - (a.note.at || 0));
+        const roomsSorted = Array.from(roomMap.values()).sort((a, b) => compareRoomsAsc(a.room, b.room));
+
+        const scopeToggleHtml = (sizeCls = '') => `
+          <div class="inline-flex items-center p-0.5 rounded-lg bg-slate-100 border border-slate-200/80 ${sizeCls}">
+            <button type="button" data-dash-scope="mine"
+              class="px-2.5 py-1 rounded-md text-xs font-bold transition ${isMine ? 'bg-white text-[#0F766E] shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+              Phòng của tôi${myRoomsCount > 0 ? ` <span class="tabular-nums opacity-75">(${myRoomsCount})</span>` : ''}
+            </button>
+            <button type="button" data-dash-scope="all"
+              class="px-2.5 py-1 rounded-md text-xs font-bold transition ${!isMine ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+              Toàn khoa <span class="tabular-nums opacity-75">(${allPts.length})</span>
+            </button>
+          </div>
+        `;
+
+        const activeTab = state.dashTableTab || 'priority';
+        const tableRows = activeTab === 'sxh' ? sxhRows : (activeTab === 'stale' ? staleRows : priorityRows);
+        const fmtUpdatedShort = (ts) => {
+          if (!ts) return '<span class="text-rose-600 font-semibold">Chưa nạp</span>';
+          const hrs = (Date.now() - ts) / 3600000;
+          const dt = new Date(ts);
+          const sameDay = dt.toDateString() === now.toDateString();
+          const txt = sameDay ? `${pad(dt.getHours())}:${pad(dt.getMinutes())}` : `${pad(dt.getDate())}/${pad(dt.getMonth() + 1)}`;
+          return `<span class="tabular-nums ${hrs >= 24 ? 'text-rose-600 font-bold' : 'text-slate-500'}">${txt}</span>`;
+        };
+
+        const desktopTableBodyHtml = tableRows.length === 0
+          ? `<tr><td colspan="5" class="px-4 py-8 text-center text-xs text-slate-400">Không có bệnh nhân nào trong nhóm này.</td></tr>`
+          : tableRows.slice(0, 15).map(({ p, badge, liveSummary, noteText }) => `
+              <tr class="hover:bg-slate-50/90 transition group border-b border-slate-100 last:border-b-0">
+                <td class="px-3 py-2 align-middle">
+                  <button type="button" data-dash-open-patient="${escapeHtml(p.id)}" class="flex items-center gap-2 text-left min-w-0">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 text-[11px] font-bold tabular-nums shrink-0">${escapeHtml(p.room || '—')}</span>
+                    <div class="min-w-0">
+                      <div class="text-xs font-bold text-slate-900 group-hover:text-[#0F766E] truncate max-w-[155px]">${escapeHtml(maskName(p.name))}</div>
+                      <div class="text-[10px] text-slate-400">${escapeHtml(p.age || '')}</div>
+                    </div>
+                  </button>
+                </td>
+                <td class="px-2.5 py-2 align-middle">
+                  <div class="flex items-center gap-1.5">
+                    ${badge.label ? `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 tabular-nums ${badge.pillCls}">${escapeHtml(badge.label)}</span>` : ''}
+                    <span class="text-xs text-slate-700 truncate max-w-[180px]" title="${escapeHtml(p.diagnosis || '')}">${escapeHtml(p.diagnosis || 'Chưa ghi chẩn đoán')}</span>
+                  </div>
+                </td>
+                <td class="px-2.5 py-2 align-middle text-[11px] font-medium text-slate-700 tabular-nums whitespace-nowrap">${escapeHtml(liveSummary)}</td>
+                <td class="px-2.5 py-2 align-middle text-[11px] text-amber-800 max-w-[130px] truncate" title="${escapeHtml(noteText)}">${noteText ? escapeHtml(noteText) : '<span class="text-slate-300">—</span>'}</td>
+                <td class="px-3 py-2 align-middle text-right whitespace-nowrap">
+                  <div class="inline-flex items-center gap-2">
+                    <span class="text-[11px]">${fmtUpdatedShort(p.lastIngestAt)}</span>
+                    <button type="button" data-dash-ingest-patient="${escapeHtml(p.id)}" title="Nạp diễn biến / CLS nhanh"
+                      class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-bold bg-teal-50 text-[#0F766E] border border-teal-200 hover:bg-[#0F766E] hover:text-white transition">
+                      <i data-lucide="file-plus-2" class="w-3 h-3"></i>
+                      <span>Nạp</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            `).join('');
+
+        const handoffRowsHtml = pendingHandoffs.length === 0
+          ? `<div class="px-3.5 py-6 text-center text-xs text-slate-400">Không có ghi chú bàn giao tồn đọng.</div>`
+          : pendingHandoffs.map(({ patient: pt, note }) => {
+              const tStr = note.at ? (() => {
+                const d = new Date(note.at);
+                return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+              })() : '';
+              return `
+                <div class="px-3 py-2 flex items-start gap-2.5 hover:bg-slate-50 transition">
+                  <button type="button" data-dash-done-handoff-patient="${escapeHtml(pt.id)}" data-dash-done-handoff-id="${escapeHtml(note.id)}"
+                    title="Chốt đã xử lý xong"
+                    class="mt-0.5 w-4 h-4 rounded-full border-2 border-slate-300 hover:border-emerald-600 hover:bg-emerald-50 flex items-center justify-center shrink-0 transition group">
+                    <i data-lucide="check" class="w-2.5 h-2.5 text-emerald-600 opacity-0 group-hover:opacity-100"></i>
+                  </button>
+                  <button type="button" data-dash-open-patient="${escapeHtml(pt.id)}" class="flex-1 min-w-0 text-left">
+                    <div class="flex items-center justify-between gap-1.5">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 text-[10px] font-bold tabular-nums shrink-0">${escapeHtml(pt.room || '—')}</span>
+                        <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(maskName(pt.name))}</span>
+                      </div>
+                      ${tStr ? `<span class="text-[10px] text-slate-400 tabular-nums shrink-0">${escapeHtml(tStr)}</span>` : ''}
+                    </div>
+                    <p class="text-xs text-slate-700 mt-0.5 break-words leading-snug">${escapeHtml(note.text)}</p>
+                  </button>
+                </div>`;
+            }).join('');
+
+        const shiftTodos = ((state.shiftNotebook && state.shiftNotebook.todos) || []).filter((t) => !t.done);
+        const shiftTodosHtml = shiftTodos.length === 0
+          ? `<div class="px-3.5 py-5 text-center text-xs text-slate-400">Chưa có đầu việc tua trực đang mở.</div>`
+          : shiftTodos.slice(0, 10).map((td) => `
+              <label class="px-3 py-2 flex items-start gap-2.5 hover:bg-slate-50 cursor-pointer transition">
+                <input type="checkbox" data-dash-toggle-shift-todo="${escapeHtml(td.id)}"
+                  class="mt-0.5 w-3.5 h-3.5 rounded border-slate-300 text-[#0F766E] focus:ring-[#0F766E] shrink-0">
+                <span class="text-xs text-slate-800 leading-snug break-words flex-1">${escapeHtml(td.text)}</span>
+              </label>
+            `).join('');
+
+        const renderRoomTile = (st, isMobile = false) => {
+          const isSelectedRm = Array.isArray(state.selectedRooms) && state.selectedRooms.includes(st.room);
+          const activeCls = isSelectedRm
+            ? 'border-[#0F766E] bg-teal-50/70 ring-1 ring-[#0F766E]/30'
+            : 'border-slate-200 bg-white hover:border-teal-300 hover:bg-slate-50';
+          return `
+            <button type="button" data-dash-jump-room="${escapeHtml(st.room)}"
+              class="relative rounded-xl border p-2.5 text-left transition ${activeCls}">
+              <div class="flex items-start justify-between gap-1">
+                <span class="${isMobile ? 'text-sm' : 'text-xs'} font-extrabold text-slate-900 tabular-nums">${escapeHtml(st.room)}</span>
+                <div class="flex items-center gap-0.5 pt-0.5">
+                  ${st.hasSxh ? '<span class="w-1.5 h-1.5 rounded-full bg-rose-500" title="Có ca SXH"></span>' : ''}
+                  ${st.hasOnCall ? '<span class="w-1.5 h-1.5 rounded-full bg-indigo-500" title="Có ca TD trực"></span>' : ''}
+                  ${st.handoffCount > 0 ? '<span class="w-1.5 h-1.5 rounded-full bg-amber-500" title="Có bàn giao"></span>' : ''}
+                </div>
+              </div>
+              <div class="text-[11px] font-medium text-slate-500 mt-0.5 tabular-nums">${st.count} BN</div>
+            </button>
+          `;
+        };
+
+        const mTab = state.mobileActionTab || 'priority';
+        const mobilePriorityHtml = priorityRows.length === 0
+          ? `<div class="px-3.5 py-6 text-center text-xs text-slate-400">Chưa có ca ưu tiên đặc biệt.</div>`
+          : priorityRows.slice(0, 8).map(({ p, badge, liveSummary }) => `
+              <button type="button" data-dash-open-patient="${escapeHtml(p.id)}"
+                class="w-full px-3 py-2.5 text-left hover:bg-slate-50 transition border-l-[3px] ${badge.borderCls} flex flex-col gap-0.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 text-[10px] font-bold tabular-nums shrink-0">${escapeHtml(p.room || '—')}</span>
+                    <span class="text-xs font-bold text-slate-900 truncate">${escapeHtml(maskName(p.name))}</span>
+                  </div>
+                  ${badge.label ? `<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold shrink-0 tabular-nums ${badge.pillCls}">${escapeHtml(badge.label)}</span>` : ''}
+                </div>
+                <div class="text-[11px] text-slate-500 truncate tabular-nums">${escapeHtml(liveSummary)}</div>
+              </button>
+            `).join('');
+
+        return `
+          <!-- ================= DESKTOP 3-ZONE COMMAND CENTER (>= 1024px) ================= -->
+          <div class="hidden lg:grid lg:grid-cols-12 gap-3.5 lg:h-full animate-fade-in">
+            <!-- Zone 2 — Center (Clinical & Room Map, independent scroll) -->
+            <div class="lg:col-span-7 xl:col-span-8 flex flex-col gap-3.5 lg:h-full lg:overflow-y-auto custom-scroll pr-0.5">
+              <!-- Clean Top Control Strip -->
+              <div class="bg-white rounded-xl border border-slate-200 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="text-xs font-bold text-slate-900 tabular-nums">${escapeHtml(dateStr)}</div>
+                  ${scopeToggleHtml()}
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button type="button" data-dash-action="export-sxh"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:border-rose-300 hover:bg-rose-50/70 hover:text-rose-800 transition">
+                    <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-rose-600"></i>
+                    <span>Xuất Excel SXH</span>
+                  </button>
+                  <button type="button" data-dash-action="add-patient"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#0F766E] text-white hover:bg-teal-800 transition">
+                    <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                    <span>Thêm BN</span>
+                  </button>
+                </div>
+              </div>
+
+              ${isMine && myRoomsCount === 0 ? `
+                <div class="px-3.5 py-2 rounded-xl bg-teal-50/80 border border-teal-200 text-xs text-teal-900 flex items-center gap-2 shrink-0">
+                  <i data-lucide="info" class="w-4 h-4 text-[#0F766E] shrink-0"></i>
+                  <span>Chưa chọn phòng phụ trách — bấm vào các phòng ở <strong>Sơ đồ phòng</strong> bên dưới để ghim vào nhóm Phòng của tôi.</span>
+                </div>
+              ` : ''}
+
+              <!-- 1-Row 4-KPI Strip -->
+              <div class="grid grid-cols-4 gap-2.5 shrink-0">
+                <button type="button" data-dash-filter="all"
+                  class="bg-white rounded-xl border border-slate-200 p-3 text-left hover:border-[#0F766E] transition">
+                  <div class="flex items-center justify-between text-[11px] font-semibold text-slate-500">
+                    <span>Nội trú</span>
+                    <i data-lucide="users" class="w-3.5 h-3.5 text-[#0F766E]"></i>
+                  </div>
+                  <div class="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">${pts.length}</div>
+                  <div class="text-[11px] text-slate-400 tabular-nums">${roomsSorted.length} phòng</div>
+                </button>
+
+                <button type="button" data-dash-filter="sxh"
+                  class="bg-white rounded-xl border ${sxhCriticalPhase > 0 ? 'border-rose-300 border-l-[3px] border-l-rose-500' : 'border-slate-200'} p-3 text-left hover:border-rose-400 transition">
+                  <div class="flex items-center justify-between text-[11px] font-semibold text-rose-700">
+                    <span>SXH N3–N6</span>
+                    <i data-lucide="droplets" class="w-3.5 h-3.5 text-rose-600"></i>
+                  </div>
+                  <div class="text-2xl font-extrabold text-rose-700 mt-1 tabular-nums">${sxhCriticalPhase}</div>
+                  <div class="text-[11px] text-slate-500 tabular-nums">Tổng ${sxhTotal} ca SXH</div>
+                </button>
+
+                <button type="button" data-dash-filter="on_call"
+                  class="bg-white rounded-xl border ${onCallCount > 0 ? 'border-indigo-300 border-l-[3px] border-l-indigo-500' : 'border-slate-200'} p-3 text-left hover:border-indigo-400 transition">
+                  <div class="flex items-center justify-between text-[11px] font-semibold text-indigo-700">
+                    <span>TD Trực</span>
+                    <i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-600"></i>
+                  </div>
+                  <div class="text-2xl font-extrabold text-indigo-700 mt-1 tabular-nums">${onCallCount}</div>
+                  <div class="text-[11px] text-slate-500">Đang gắn cờ trực</div>
+                </button>
+
+                <button type="button" data-dash-filter="alerts"
+                  class="bg-white rounded-xl border ${alertCount > 0 ? 'border-amber-300 border-l-[3px] border-l-amber-500' : 'border-slate-200'} p-3 text-left hover:border-amber-400 transition">
+                  <div class="flex items-center justify-between text-[11px] font-semibold text-amber-800">
+                    <span>Cảnh báo</span>
+                    <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-600"></i>
+                  </div>
+                  <div class="text-2xl font-extrabold text-amber-800 mt-1 tabular-nums">${alertCount}</div>
+                  <div class="text-[11px] text-slate-500 tabular-nums truncate" title="Sốt ≥5N · KS ≥5N · >24h chưa nạp">Sốt ${longFeverCount} · KS ${longAbxCount} · >24h ${staleCount}</div>
+                </button>
+              </div>
+
+              <!-- 5-Column Clinical Table with 3 Tabs -->
+              <div class="bg-white rounded-xl border border-slate-200 overflow-hidden shrink-0">
+                <div class="px-3.5 py-2 border-b border-slate-100 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex items-center gap-1">
+                    <button type="button" data-dash-table-tab="priority"
+                      class="px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'priority' ? 'bg-white text-[#0F766E] border border-slate-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
+                      Ưu tiên khám (${priorityRows.length})
+                    </button>
+                    <button type="button" data-dash-table-tab="sxh"
+                      class="px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'sxh' ? 'bg-white text-rose-700 border border-rose-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
+                      Toàn bộ SXH (${sxhRows.length})
+                    </button>
+                    <button type="button" data-dash-table-tab="stale"
+                      class="px-2.5 py-1 rounded-lg text-xs font-bold transition tabular-nums ${activeTab === 'stale' ? 'bg-white text-amber-800 border border-amber-200 shadow-2xs' : 'text-slate-600 hover:text-slate-900'}">
+                      Chưa nạp &gt;24h (${staleRows.length})
+                    </button>
+                  </div>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse">
+                    <thead>
+                      <tr class="border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-400 bg-white">
+                        <th class="px-3 py-2">Phòng &amp; BN</th>
+                        <th class="px-2.5 py-2">Ngày / Chẩn đoán</th>
+                        <th class="px-2.5 py-2">Chỉ số sống</th>
+                        <th class="px-2.5 py-2">Lưu ý</th>
+                        <th class="px-3 py-2 text-right">Cập nhật</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${desktopTableBodyHtml}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <!-- Ward Room Map (6-8 columns on xl) -->
+              <div class="bg-white rounded-xl border border-slate-200 p-3.5 shrink-0">
+                <div class="flex items-center justify-between gap-2 mb-2.5">
+                  <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <i data-lucide="layout-grid" class="w-3.5 h-3.5 text-[#0F766E]"></i>
+                    <span>Sơ đồ phòng toàn khoa</span>
+                  </div>
+                  <div class="flex items-center gap-3 text-[10px] text-slate-500">
+                    <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>SXH</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>Trực</span>
+                    <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Bàn giao</span>
+                  </div>
+                </div>
+                <div class="grid grid-cols-4 lg:grid-cols-5 xl:grid-cols-7 gap-2">
+                  ${roomsSorted.length > 0 ? roomsSorted.map((st) => renderRoomTile(st, false)).join('') : '<span class="col-span-full text-xs text-slate-400">Chưa có bệnh nhân nào trong khoa.</span>'}
+                </div>
+              </div>
+            </div>
+
+            <!-- Zone 3 — Right Column (Live Handoffs & Shift Notebook) -->
+            <div class="lg:col-span-5 xl:col-span-4 flex flex-col gap-3.5 lg:h-full lg:overflow-hidden">
+              <!-- Top Half: Pending Ward Handoff Notes -->
+              <div class="bg-white rounded-xl border border-slate-200 flex flex-col overflow-hidden flex-1 min-h-[180px]">
+                <div class="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                  <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <i data-lucide="clipboard-list" class="w-3.5 h-3.5 text-amber-600"></i>
+                    <span>Ghi chú bàn giao</span>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums ${pendingHandoffs.length > 0 ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-500'}">${pendingHandoffs.length}</span>
+                </div>
+                <div class="divide-y divide-slate-100 flex-1 overflow-y-auto custom-scroll">
+                  ${handoffRowsHtml}
+                </div>
+              </div>
+
+              <!-- Bottom Half: Live Shift Notebook Open Tasks + Inline Add -->
+              <div class="bg-white rounded-xl border border-slate-200 flex flex-col overflow-hidden flex-1 min-h-[180px]">
+                <div class="px-3.5 py-2.5 border-b border-slate-100 bg-slate-50/70 flex items-center justify-between gap-2 shrink-0">
+                  <div class="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+                    <i data-lucide="moon" class="w-3.5 h-3.5 text-indigo-600"></i>
+                    <span>Đầu việc Sổ trực</span>
+                  </div>
+                  <button type="button" data-dash-action="open-shift" class="text-[11px] font-semibold text-indigo-700 hover:underline">Mở sổ trực</button>
+                </div>
+                <div class="divide-y divide-slate-100 flex-1 overflow-y-auto custom-scroll">
+                  ${shiftTodosHtml}
+                </div>
+                <div class="p-2 border-t border-slate-100 bg-slate-50/60 flex items-center gap-1.5 shrink-0">
+                  <input id="dash-shift-todo-input" type="text" placeholder="+ Thêm việc trực..."
+                    class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#0F766E]/30 focus:border-[#0F766E]">
+                  <button id="btn-dash-add-shift-todo" type="button"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#0F766E] text-white hover:bg-teal-800 transition shrink-0">Thêm</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- ================= MOBILE-FIRST OVERVIEW (< 1024px) ================= -->
+          <div class="lg:hidden space-y-3 animate-fade-in">
+            <!-- 1. Scope Toggle -->
+            <div class="flex items-center justify-between gap-2">
+              ${scopeToggleHtml('w-full grid grid-cols-2')}
+            </div>
+
+            <!-- 2. Compact 1-Row 4-Col KPI Strip (~68px) -->
+            <div class="grid grid-cols-4 gap-1.5">
+              <button type="button" data-dash-filter="all" class="bg-white rounded-xl border border-slate-200 px-2 py-2 text-center">
+                <div class="text-lg font-extrabold text-slate-900 leading-tight tabular-nums">${pts.length}</div>
+                <div class="text-[10px] font-semibold text-slate-500 mt-0.5 truncate">Nội trú</div>
+              </button>
+              <button type="button" data-dash-filter="sxh" class="bg-white rounded-xl border ${sxhCriticalPhase > 0 ? 'border-rose-300 bg-rose-50/30' : 'border-slate-200'} px-2 py-2 text-center">
+                <div class="text-lg font-extrabold text-rose-700 leading-tight tabular-nums">${sxhCriticalPhase}</div>
+                <div class="text-[10px] font-semibold text-rose-700 mt-0.5 truncate">SXH N3-6</div>
+              </button>
+              <button type="button" data-dash-filter="on_call" class="bg-white rounded-xl border ${onCallCount > 0 ? 'border-indigo-300 bg-indigo-50/30' : 'border-slate-200'} px-2 py-2 text-center">
+                <div class="text-lg font-extrabold text-indigo-700 leading-tight tabular-nums">${onCallCount}</div>
+                <div class="text-[10px] font-semibold text-indigo-700 mt-0.5 truncate">TD Trực</div>
+              </button>
+              <button type="button" data-dash-filter="alerts" class="bg-white rounded-xl border ${alertCount > 0 ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200'} px-2 py-2 text-center">
+                <div class="text-lg font-extrabold text-amber-800 leading-tight tabular-nums">${alertCount}</div>
+                <div class="text-[10px] font-semibold text-amber-800 mt-0.5 truncate">Cảnh báo</div>
+              </button>
+            </div>
+
+            <!-- 3. Single Action Hub Card with 2 Sub-Tabs -->
+            <div class="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <div class="grid grid-cols-2 border-b border-slate-100 bg-slate-50/70 p-1 gap-1">
+                <button type="button" data-dash-mobile-tab="priority"
+                  class="py-1.5 rounded-lg text-xs font-bold transition tabular-nums ${mTab === 'priority' ? 'bg-white text-[#0F766E] shadow-2xs border border-slate-200/80' : 'text-slate-600'}">
+                  Cần khám trước (${priorityRows.length})
+                </button>
+                <button type="button" data-dash-mobile-tab="handoff"
+                  class="py-1.5 rounded-lg text-xs font-bold transition tabular-nums ${mTab === 'handoff' ? 'bg-white text-amber-800 shadow-2xs border border-amber-200/80' : 'text-slate-600'}">
+                  Bàn giao (${pendingHandoffs.length})
+                </button>
+              </div>
+              <div class="divide-y divide-slate-100 max-h-72 overflow-y-auto custom-scroll">
+                ${mTab === 'handoff' ? handoffRowsHtml : mobilePriorityHtml}
+              </div>
+            </div>
+
+            <!-- 4. Mobile 3-Column Room Map Grid -->
+            <div class="bg-white rounded-xl border border-slate-200 p-3">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <span class="text-xs font-bold text-slate-800">Sơ đồ phòng</span>
+                <div class="flex items-center gap-2 text-[10px] text-slate-500">
+                  <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>SXH</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>Trực</span>
+                  <span class="inline-flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>BG</span>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                ${roomsSorted.length > 0 ? roomsSorted.map((st) => renderRoomTile(st, true)).join('') : '<span class="col-span-3 text-xs text-slate-400 text-center py-2">Chưa có bệnh nhân.</span>'}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
       function renderPatientDetail() {
         const pane = document.getElementById('patient-detail-pane');
         const sidebar = document.getElementById('patient-sidebar');
         const patient = state.patients.find((p) => p.id === state.selectedId);
+
+        const updateMobileHomeLayout = () => {
+          const btnDash = document.getElementById('btn-mobile-tab-dashboard');
+          const btnList = document.getElementById('btn-mobile-tab-list');
+          const listLabel = document.getElementById('mobile-tab-list-label');
+          if (listLabel) listLabel.textContent = `Bệnh nhân (${state.patients.length})`;
+          if (window.innerWidth >= 1024) {
+            if (sidebar) sidebar.classList.remove('hidden');
+            if (pane) pane.classList.remove('hidden');
+            return;
+          }
+          const activeCls = 'flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10px] font-bold text-[#0F766E] transition';
+          const idleCls = 'flex flex-col items-center justify-center gap-0.5 py-1 rounded-lg text-[10px] font-semibold text-slate-500 transition';
+          if (state.selectedId && patient) {
+            if (sidebar) sidebar.classList.add('hidden');
+            if (pane) pane.classList.remove('hidden');
+            if (btnDash) btnDash.className = idleCls;
+            if (btnList) btnList.className = activeCls;
+          } else {
+            const tab = state.mobileHomeTab || 'dashboard';
+            if (tab === 'list') {
+              if (sidebar) sidebar.classList.remove('hidden');
+              if (pane) pane.classList.add('hidden');
+              if (btnDash) btnDash.className = idleCls;
+              if (btnList) btnList.className = activeCls;
+            } else {
+              if (sidebar) sidebar.classList.add('hidden');
+              if (pane) pane.classList.remove('hidden');
+              if (btnDash) btnDash.className = activeCls;
+              if (btnList) btnList.className = idleCls;
+            }
+          }
+        };
 
         if (!patient) {
           if (activeDengueChart) {
             activeDengueChart.destroy();
             activeDengueChart = null;
           }
-          pane.innerHTML = `
-            <div class="bg-white rounded-2xl border border-slate-200 p-10 text-center shadow-sm">
-              <div class="w-14 h-14 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mx-auto mb-3">
-                <i data-lucide="clipboard-list" class="w-7 h-7"></i>
-              </div>
-              <h2 class="text-base font-bold text-slate-900">Chọn một bệnh nhân để xem thẻ đi buồng</h2>
-              <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Hoặc bấm <strong>Thêm BN</strong> để tạo hồ sơ mới với tên bệnh nhân và số phòng.</p>
-            </div>
-          `;
+          if (activeTempChart) {
+            activeTempChart.destroy();
+            activeTempChart = null;
+          }
+          pane.innerHTML = renderWardDashboardHtml();
+          updateMobileHomeLayout();
           return;
         }
+        updateMobileHomeLayout();
 
         const days = (patient.days || []).slice().sort((a, b) => a.dateKey.localeCompare(b.dateKey));
         const reversedDays = days.slice().reverse();
@@ -8053,9 +8867,18 @@
             ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Theo dõi sát</span>'
             : '';
 
-        const hasAllergyText = Boolean(patient.allergy && !/^không\s*(?:có|rõ)?$/i.test(patient.allergy.trim()));
+        const displayAllergyText = patient.allergy ? mergeUniqueHistoryStrings(patient.allergy) : '';
+        const hasAllergyText = Boolean(displayAllergyText && !/^không\s*(?:có|rõ)?$/i.test(displayAllergyText.trim()));
         const isEditingAllergy = state.editingAllergyId === patient.id;
-        const hasHandoffNote = Boolean(patient.handoffNote && patient.handoffNote.trim());
+        const getHandoffNotesList = (pt) => {
+          if (Array.isArray(pt.handoffNotes) && pt.handoffNotes.length > 0) return pt.handoffNotes;
+          if (pt.handoffNote && pt.handoffNote.trim()) {
+            return [{ id: 'legacy-hn', text: pt.handoffNote.trim(), by: pt.handoffBy || '', at: pt.handoffAt || null }];
+          }
+          return [];
+        };
+        const handoffNotesList = getHandoffNotesList(patient);
+        const hasHandoffNote = handoffNotesList.length > 0;
         const isHandoffOpen = Boolean(state.handoffOpenMap && state.handoffOpenMap[patient.id]);
 
         const allergyCardHtml = isEditingAllergy
@@ -8078,7 +8901,7 @@
             ? `<div class="mt-2.5 px-3 py-2 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs font-semibold flex items-start justify-between gap-2">
                  <div class="flex items-start gap-2 min-w-0">
                    <i data-lucide="shield-alert" class="w-4 h-4 shrink-0 text-red-600 mt-0.5"></i>
-                   <span class="break-words">Lưu ý / Tiền sử: ${escapeHtml(patient.allergy)}</span>
+                   <span class="break-words">Lưu ý / Tiền sử: ${escapeHtml(displayAllergyText)}</span>
                  </div>
                  <button id="btn-edit-inline-allergy" type="button" title="Chỉnh sửa lưu ý / tiền sử / dị ứng"
                    class="shrink-0 p-1.5 rounded-md text-red-700 bg-white/80 border border-red-200 hover:bg-red-100 transition">
@@ -8087,29 +8910,45 @@
                </div>`
             : '';
 
+        const HANDOFF_QUICK_CHIPS = [
+          'Sốt cao', 'Ho', 'Chảy mũi', 'Nôn', 'Đi cầu lỏng', 'Đau bụng',
+          'Đau đầu', 'Chóng mặt', 'Ban da', 'Ngứa', 'Ăn uống kém',
+          'Khám chuyên khoa', '🩸 Chờ KQ XN', '🌡️ TD sốt/Hct', '🚪 Dự kiến RV mai'
+        ];
+        const handoffPillsHtml = handoffNotesList.map((hn) => {
+          const timeTag = hn.at ? new Date(hn.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }) : '';
+          const metaTitle = [hn.text, hn.by, timeTag].filter(Boolean).join(' • ');
+          return `
+            <div class="inline-flex items-center max-w-full rounded-lg border border-amber-300 bg-amber-50 overflow-hidden shadow-2xs" title="${escapeHtml(metaTitle)}">
+              <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-950 px-2 py-1 min-w-0">
+                <span class="shrink-0">📌</span>
+                <span class="truncate max-w-[220px] sm:max-w-[340px]">${escapeHtml(hn.text)}</span>
+                ${timeTag ? `<span class="text-[9px] font-medium text-amber-700/80 shrink-0">${escapeHtml(timeTag)}</span>` : ''}
+              </span>
+              <button type="button" data-delete-handoff-id="${escapeHtml(hn.id)}" title="Đã xử lý xong — xóa ghi chú này"
+                class="px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-emerald-100 hover:text-emerald-800 border-l border-amber-200/80 transition shrink-0">✓</button>
+            </div>
+          `;
+        }).join('');
+
         const handoffCardHtml = isHandoffOpen
-          ? `<div class="mt-2.5 p-2.5 sm:p-3 rounded-xl border ${hasHandoffNote ? 'bg-amber-50/80 border-amber-200' : 'bg-slate-50/80 border-slate-200'}">
+          ? `<div class="mt-2.5 p-2.5 sm:p-3 rounded-xl border bg-amber-50/70 border-amber-200">
                <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                 <label for="input-handoff-note" class="text-[11px] font-bold ${hasHandoffNote ? 'text-amber-900' : 'text-slate-600'} flex items-center gap-1.5">
-                   <i data-lucide="pin" class="w-3.5 h-3.5 ${hasHandoffNote ? 'text-amber-600' : 'text-slate-400'}"></i>
+                 <label for="input-handoff-note" class="text-[11px] font-bold text-amber-900 flex items-center gap-1.5">
+                   <i data-lucide="pin" class="w-3.5 h-3.5 text-amber-600"></i>
                    <span>Ghi chú bàn giao nhanh cho BS khám sau</span>
                  </label>
-                 <div class="flex items-center gap-2">
-                   ${patient.handoffAt ? `<span class="text-[10px] font-medium text-amber-800/80">${patient.handoffBy ? `${escapeHtml(patient.handoffBy)} • ` : ''}${new Date(patient.handoffAt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>` : ''}
-                   <button id="btn-collapse-handoff-note" type="button" class="text-[10px] font-semibold text-slate-400 hover:text-slate-700">Thu gọn</button>
-                 </div>
+                 <button id="btn-collapse-handoff-note" type="button" class="text-[10px] font-semibold text-slate-500 hover:text-slate-800">Đóng</button>
                </div>
+               ${handoffNotesList.length > 0 ? `<div class="mb-2 flex flex-wrap items-center gap-1.5">${handoffPillsHtml}</div>` : ''}
                <div class="flex items-start gap-2">
-                 <textarea id="input-handoff-note" rows="2" placeholder="VD: Chờ kết quả cấy máu chiều nay • Nếu hết sốt ≥48h + PLT >50 thì mai cho ra viện..."
-                   class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none">${escapeHtml(patient.handoffNote || '')}</textarea>
-                 <div class="flex flex-col gap-1 shrink-0">
-                   <button id="btn-save-handoff-note" type="button"
-                     class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-600 text-white hover:bg-amber-700 transition shadow-xs">Lưu</button>
-                   ${hasHandoffNote ? `<button id="btn-clear-handoff-note" type="button" title="Đánh dấu đã xong & xóa ghi chú" class="px-2 py-1 rounded-lg text-[10px] font-semibold bg-white border border-slate-200 text-slate-600 hover:text-emerald-700 hover:border-emerald-300 transition">✓ Xong</button>` : ''}
-                 </div>
+                 <textarea id="input-handoff-note" rows="2" placeholder="Nhập thêm ghi chú bàn giao mới hoặc bấm nhanh gợi ý bên dưới..."
+                   class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-400 resize-none"></textarea>
+                 <button id="btn-save-handoff-note" type="button"
+                   class="shrink-0 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 text-white hover:bg-amber-700 transition shadow-xs">+ Lưu</button>
                </div>
-               <div class="mt-1.5 flex flex-wrap items-center gap-1">
-                 ${['🩸 Chờ KQ XN', '🌡️ TD sốt/Hct', '🔄 Đánh giá KS 48h', '🚪 Dự kiến RV mai', '📞 Trao đổi người nhà'].map((chip) => `<button type="button" data-handoff-chip="${escapeHtml(chip)}" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white border border-amber-200/80 text-amber-900 hover:bg-amber-100 transition">${escapeHtml(chip)}</button>`).join('')}
+               <div class="mt-2 flex flex-wrap items-center gap-1">
+                 ${HANDOFF_QUICK_CHIPS.map((chip) => `<button type="button" data-handoff-chip="${escapeHtml(chip)}" class="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-white border border-amber-200/80 text-amber-900 hover:bg-amber-100 transition">${escapeHtml(chip)}</button>`).join('')}
                </div>
              </div>`
           : '';
@@ -8125,18 +8964,13 @@
         }
         if (!isHandoffOpen) {
           if (hasHandoffNote) {
-            const shortNote = patient.handoffNote.trim().length > 52
-              ? `${patient.handoffNote.trim().slice(0, 52)}…`
-              : patient.handoffNote.trim();
             emptyQuickButtons.push(`
-              <div class="inline-flex items-center max-w-full rounded-lg border border-amber-300 bg-amber-50 overflow-hidden shadow-2xs">
-                <button id="toggle-handoff-note" type="button" title="${escapeHtml(patient.handoffNote)}"
-                  class="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-900 hover:bg-amber-100 px-2.5 py-1 transition min-w-0">
-                  <span class="shrink-0">📌</span>
-                  <span class="truncate max-w-[220px] sm:max-w-[360px]">${escapeHtml(shortNote)}</span>
+              <div class="inline-flex flex-wrap items-center gap-1.5">
+                ${handoffPillsHtml}
+                <button id="toggle-handoff-note" type="button"
+                  class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 hover:bg-amber-100 px-2 py-1 rounded-lg border border-dashed border-amber-300 bg-white transition">
+                  <span>＋ Thêm ghi chú</span>
                 </button>
-                <button id="btn-clear-handoff-note" type="button" title="Đã xử lý xong — xóa ghi chú"
-                  class="px-2 py-1 text-[10px] font-bold text-amber-700 hover:bg-emerald-100 hover:text-emerald-800 border-l border-amber-200/80 transition shrink-0">✓</button>
               </div>
             `);
           } else {
@@ -8250,8 +9084,16 @@
                     </div>
                   </div>
                   <ul class="space-y-1 text-xs text-slate-700 leading-relaxed">
-                    ${(d.clinicalSummary || []).map((line) => `<li class="flex items-start gap-1.5"><span class="text-teal-500 mt-0.5">•</span><span>${escapeHtml(line)}</span></li>`).join('')}
+                    ${(d.clinicalSummary || []).slice(0, 4).map((line) => `<li class="flex items-start gap-1.5"><span class="text-teal-500 mt-0.5">•</span><span>${escapeHtml(line)}</span></li>`).join('')}
                   </ul>
+                  ${(d.clinicalSummary || []).length > 4 ? `
+                    <details class="mt-1">
+                      <summary class="text-[11px] font-semibold text-teal-700 hover:text-teal-900 cursor-pointer select-none">Xem thêm ${(d.clinicalSummary || []).length - 4} ghi nhận khác...</summary>
+                      <ul class="space-y-1 text-xs text-slate-700 leading-relaxed mt-1">
+                        ${(d.clinicalSummary || []).slice(4).map((line) => `<li class="flex items-start gap-1.5"><span class="text-teal-500 mt-0.5">•</span><span>${escapeHtml(line)}</span></li>`).join('')}
+                      </ul>
+                    </details>
+                  ` : ''}
                   ${(d.orderChanges && d.orderChanges.length > 0) ? `
                     <div class="mt-1.5 p-2 rounded-lg bg-indigo-50/70 border border-indigo-100 space-y-0.5">
                       <div class="text-[10px] font-bold uppercase tracking-wide text-indigo-700">💊 Thay đổi y lệnh</div>
@@ -8284,51 +9126,57 @@
           : '<p class="text-xs text-slate-400 italic py-2">Chưa có việc cần làm hôm nay.</p>';
 
         pane.innerHTML = `
-          <div class="space-y-4 animate-fade-in">
-            <!-- 1A. Ultra-Compact Sticky Administrative & Quick-Action Bar (Desktop + Mobile) -->
-            <div class="sticky ${IS_TEST_ENV ? 'top-[90px]' : 'top-[52px]'} z-20 -mx-3 sm:mx-0 px-3 sm:px-4 py-2 bg-white/95 backdrop-blur border-y sm:border border-slate-200 sm:rounded-2xl shadow-xs flex items-center justify-between gap-2">
+          <div class="space-y-4">
+            <!-- 1A. Ultra-Slim 2-Row Sticky Administrative & Action Bar -->
+            <div id="patient-sticky-admin-bar" class="sticky ${IS_TEST_ENV ? 'top-[84px] lg:top-0' : 'top-[48px] lg:top-0'} z-20 lg:z-30 -mx-3 sm:mx-0 px-3 sm:px-4 py-1.5 bg-white/95 backdrop-blur border-y sm:border border-slate-200 sm:rounded-2xl shadow-xs space-y-1">
+              <!-- Row 1: Room + Name + Age + Weight (slim) -->
               <div class="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <button id="btn-mobile-back" type="button" title="Quay lại danh sách"
-                  class="lg:hidden inline-flex items-center justify-center p-1.5 rounded-lg text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 shrink-0">
-                  <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                  class="lg:hidden inline-flex items-center justify-center p-1 rounded-md text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 shrink-0">
+                  <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
                 </button>
-                <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white text-[11px] font-bold shrink-0">${escapeHtml(patient.room || '—')}</span>
-                <h2 class="text-sm sm:text-base font-bold text-slate-900 truncate">${escapeHtml(maskName(patient.name))}</h2>
-                <span class="hidden md:inline-flex items-center gap-1 text-[11px] text-slate-500 font-medium shrink-0">· ${patient.sex === 'F' ? 'Nữ' : 'Nam'}, ${escapeHtml(patient.age || '—')}${patient.weight ? ` · <strong class="text-slate-700">${patient.weight}kg</strong>` : ''}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold shrink-0">${escapeHtml(patient.room || '—')}</span>
+                <h2 class="text-xs sm:text-sm font-extrabold text-slate-900 truncate">${escapeHtml(maskName(patient.name))}</h2>
+                <span class="text-[11px] text-slate-600 font-medium whitespace-nowrap shrink-0">· ${escapeHtml(patient.age || '—')}${patient.weight ? ` · <strong class="text-slate-800">${patient.weight}kg</strong>` : ''}</span>
                 ${severityBadge}
-                ${patient.isDengue ? '<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700 shrink-0">SXH</span>' : ''}
-                ${patient.isDemo ? '<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-500 shrink-0">Mẫu</span>' : ''}
+                ${patient.isDengue ? '<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-rose-100 text-rose-700 shrink-0">SXH</span>' : ''}
+                ${patient.isDemo ? '<span class="hidden sm:inline-flex px-1.5 py-0.5 rounded-full text-[9px] font-semibold bg-slate-100 text-slate-500 shrink-0">Mẫu</span>' : ''}
               </div>
-              <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                <button id="btn-toggle-oncall" type="button" title="${patient.onCall ? 'Bỏ khỏi danh sách theo dõi tua trực' : 'Gắn cờ theo dõi bệnh nhân này trong tua trực'}"
-                  class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border transition ${patient.onCall ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-700'}">
-                  <i data-lucide="moon" class="w-3.5 h-3.5"></i>
-                  <span class="hidden sm:inline">${patient.onCall ? 'Đang trực' : 'TD trực'}</span>
-                </button>
-                <button id="btn-toggle-dengue-quick" type="button" title="${patient.isDengue ? 'Tắt chế độ SXH' : 'Bật chế độ SXH'}"
-                  class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-[11px] font-semibold border transition ${patient.isDengue ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
-                  <i data-lucide="flame" class="w-3.5 h-3.5"></i>
-                  <span class="hidden xl:inline">${patient.isDengue ? 'Tắt SXH' : 'SXH'}</span>
-                </button>
-                <button id="btn-open-ingest" type="button" title="Nạp diễn biến / XN từ HIS"
-                  class="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-2xs transition">
-                  <i data-lucide="file-plus-2" class="w-3.5 h-3.5"></i>
-                  <span>Nạp</span>
-                </button>
-                <button id="btn-export-patient" type="button" title="Xuất hồ sơ (Copy ảnh / PNG / PDF)"
-                  class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 text-[11px] font-semibold transition">
-                  <i data-lucide="file-output" class="w-3.5 h-3.5"></i>
-                  <span class="hidden md:inline">Xuất</span>
-                </button>
-                <button id="btn-edit-patient" type="button" title="Sửa thông tin BN"
-                  class="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">
-                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
-                </button>
-                <button id="btn-discharge-patient" type="button" title="Xuất viện / Xóa BN"
-                  class="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 text-[11px] font-semibold transition">
-                  <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
-                  <span class="hidden xl:inline">Ra viện</span>
-                </button>
+              <!-- Row 2: Action buttons (Trực, Nạp, Xuất, SXH, Sửa, Ra viện) -->
+              <div class="flex items-center justify-between gap-1 pt-1 border-t border-slate-100">
+                <div class="flex items-center gap-1 flex-wrap">
+                  <button id="btn-toggle-oncall" type="button" title="${patient.onCall ? 'Bỏ khỏi danh sách theo dõi tua trực' : 'Gắn cờ theo dõi bệnh nhân này trong tua trực'}"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition ${patient.onCall ? 'bg-indigo-600 text-white border-indigo-600 hover:bg-indigo-700' : 'bg-white text-slate-700 border-slate-200 hover:bg-indigo-50 hover:text-indigo-700'}">
+                    <i data-lucide="moon" class="w-3 h-3"></i>
+                    <span>${patient.onCall ? 'Đang trực' : 'Trực'}</span>
+                  </button>
+                  <button id="btn-open-ingest" type="button" title="Nạp diễn biến / XN từ HIS"
+                    class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-teal-600 text-white hover:bg-teal-700 shadow-2xs transition">
+                    <i data-lucide="file-plus-2" class="w-3 h-3"></i>
+                    <span>Nạp</span>
+                  </button>
+                  <button id="btn-export-patient" type="button" title="Xuất hồ sơ (Copy ảnh / PNG / PDF)"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-teal-50 hover:text-teal-700 text-[11px] font-semibold transition">
+                    <i data-lucide="file-output" class="w-3 h-3"></i>
+                    <span>Xuất</span>
+                  </button>
+                  <button id="btn-toggle-dengue-quick" type="button" title="${patient.isDengue ? 'Tắt chế độ SXH' : 'Bật chế độ SXH'}"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-semibold border transition ${patient.isDengue ? 'bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100' : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'}">
+                    <i data-lucide="flame" class="w-3 h-3"></i>
+                    <span>SXH</span>
+                  </button>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button id="btn-edit-patient" type="button" title="Sửa thông tin BN"
+                    class="p-1 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition">
+                    <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  </button>
+                  <button id="btn-discharge-patient" type="button" title="Xuất viện / Xóa BN"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border border-red-200 bg-red-50 text-red-600 hover:bg-red-100 text-[11px] font-semibold transition">
+                    <i data-lucide="log-out" class="w-3 h-3"></i>
+                    <span>Ra viện</span>
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -8464,6 +9312,7 @@
                   ${supportHtml}
                 </div>
               ` : ''}
+
             </div>
           </div>
         `;
@@ -9354,7 +10203,7 @@
         if (appId === 'pl3' || appId === 'pl4') {
           bodyHtml = `
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div class="p-2 rounded-lg bg-white border border-teal-200"><div class="text-[10px] text-slate-500">Khởi đầu (6–7 ml/kg/g)</div><div class="text-teal-900 font-bold">${w > 0 ? `${Math.round(6*w)}–${Math.round(7*w)} ml/g` : '—'}</div></div>
+              <div class="p-2 rounded-lg bg-white border border-teal-200"><div class="text-[10px] text-slate-500">Khởi đầu (7 ml/kg/g)</div><div class="text-teal-900 font-bold">${fmtMl(7)}</div></div>
               <div class="p-2 rounded-lg bg-white border border-teal-200"><div class="text-[10px] text-slate-500">Giảm bậc (5 ml/kg/g)</div><div class="text-teal-900">${fmtMl(5)}</div></div>
               <div class="p-2 rounded-lg bg-white border border-teal-200"><div class="text-[10px] text-slate-500">Duy trì (3 ml/kg/g)</div><div class="text-teal-900">${fmtMl(3)}</div></div>
               <div class="p-2 rounded-lg bg-white border border-teal-200"><div class="text-[10px] text-slate-500">Giảm dần (1,5 ml/kg/g)</div><div class="text-teal-900">${fmtMl(1.5)}</div></div>
@@ -9389,7 +10238,7 @@
           bodyHtml = `
             <div class="flex flex-wrap items-center gap-3 text-xs text-teal-900">
               <span><strong>Nhóm tuổi SXH:</strong> ${escapeHtml(ageGroup.label)}</span>
-              ${feverInfo.valid ? `<span>• <strong>Ngày bệnh:</strong> ${escapeHtml(feverInfo.stageLabel)}</span>` : ''}
+              ${feverInfo && feverInfo.valid ? `<span>• <strong>Ngày bệnh:</strong> ${escapeHtml(feverInfo.stageLabel || '')}</span>` : ''}
               ${pl11 ? `<span>• <strong>CN P50 (PL 11):</strong> ${pl11.weight.toFixed(1)} kg</span>` : ''}
               ${w > 0 ? `<span>• <strong>Paracetamol (10–15 mg/kg):</strong> ${Math.round(10*w)}–${Math.round(15*w)} mg/lần</span>` : ''}
             </div>
@@ -9578,12 +10427,7 @@
           result.examDateLabel = `${pad(refDate.getDate())}/${pad(refDate.getMonth() + 1)}/${refDate.getFullYear()}`;
         }
 
-        // 5. History / Allergy (only keep abnormal; filter out normal/empty)
-        const isNormalHistory = (val) => {
-          const c = String(val || '').replace(/[.,;:\-–]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-          if (!c) return true;
-          return /^(?:tiền\s*sử\s*)?(?:chưa\s*(?:phát\s*hiện|ghi\s*nhận)\s*(?:bất\s*thường|bệnh\s*lý|dị\s*ứng|gì)?|không(?:\s*(?:có|rõ|hút|dị\s*ứng|bất\s*thường|bệnh\s*lý|phát\s*hiện\s*bất\s*thường|tiền\s*sử\s*dị\s*ứng))?|bình\s*thường|khỏe\s*mạnh|bt|ko|chưa\s*rõ)$/i.test(c);
-        };
+        // 5. History / Allergy (only keep abnormal; split inline sub-headers & filter out normal/empty)
         const historySections = [
           { re: /^\s*-\s*Tiền\s*sử\s*dị\s*ứng\s*:/i, prefix: 'Dị ứng: ' },
           { re: /^\s*-\s*Tiền\s*sử\s*bệnh\s*nhân\s*khai\s*:/i, prefix: '' },
@@ -9593,15 +10437,13 @@
         ];
         const abnormalHistList = [];
         historySections.forEach(({ re, prefix }) => {
-          const val = getSection(re).replace(/\s+/g, ' ').trim();
-          if (val && !isNormalHistory(val)) {
-            const item = prefix && !val.toLowerCase().startsWith(prefix.toLowerCase().replace(': ', ''))
-              ? `${prefix}${val}`
-              : val;
+          const rawVal = getSection(re).trim();
+          if (!rawVal) return;
+          sanitizeAbnormalHistoryParts(rawVal, prefix).forEach((item) => {
             if (!abnormalHistList.some((x) => x.toLowerCase() === item.toLowerCase())) {
               abnormalHistList.push(item);
             }
-          }
+          });
         });
         result.allergyOrHistory = abnormalHistList.join('; ');
 
@@ -9723,7 +10565,7 @@
 
         if (combinedExam) {
           const rawClauses = combinedExam
-            .split(/[\n;.,]+/)
+            .split(/(?:\r?\n|;|,(?!\d)|\.(?!\d))/)
             .map((x) => x.replace(/^[•\-–]+\s*/, '').trim())
             .filter(Boolean);
           const abnormalClauses = [];
@@ -10119,7 +10961,40 @@
         if (result.mergedDays.length > 0) parts.push(`Gộp vào ${result.mergedDays.length} ngày đã có`);
         banner.innerHTML = `<span>✅ ${escapeHtml(parts.join(' • '))}</span>`;
 
-        let html = wrongPatientBannerHtml;
+        // Allergy cross-check for incoming medications against patient.allergy
+        const allergyTextForIngest = String((patient && (patient.allergy || patient.allergyNote)) || '').trim();
+        const ingestAllergyHits = [];
+        if (allergyTextForIngest && !/^không\s*(?:có|rõ)?$/i.test(allergyTextForIngest) && typeof findAllergyConflict === 'function' && Array.isArray(pediatricAbxList)) {
+          const incomingMedNames = new Set();
+          const collectMeds = (d) => {
+            if (!d) return;
+            (d.antibiotics || []).forEach((a) => incomingMedNames.add(typeof a === 'string' ? a : (a.name || '')));
+            (d.inpatientMeds || []).forEach((m) => incomingMedNames.add(typeof m === 'string' ? m : (m.name || '')));
+          };
+          (result.newDays || []).forEach(collectMeds);
+          (result.mergedDays || []).forEach((md) => collectMeds(md.summarized));
+          incomingMedNames.forEach((medName) => {
+            if (!medName) return;
+            const normMed = medName.toLowerCase();
+            const matchedDrug = pediatricAbxList.find((dr) =>
+              (dr.name && dr.name.toLowerCase().includes(normMed)) ||
+              (Array.isArray(dr.allergyKeywords) && dr.allergyKeywords.some((kw) => normMed.includes(kw.toLowerCase())))
+            );
+            const kwList = matchedDrug && Array.isArray(matchedDrug.allergyKeywords) ? matchedDrug.allergyKeywords : [medName];
+            const hit = findAllergyConflict(allergyTextForIngest, kwList);
+            if (hit && !ingestAllergyHits.some((x) => x.med === medName)) {
+              ingestAllergyHits.push({ med: medName, hit });
+            }
+          });
+        }
+        const ingestAllergyBannerHtml = ingestAllergyHits.length > 0 ? `
+          <div class="p-3 rounded-xl bg-rose-50 border-2 border-rose-400 space-y-1">
+            <div class="font-extrabold text-rose-800 text-xs">⚠️ CẢNH BÁO DỊ ỨNG THUỐC TRONG Y LỆNH MỚI NẠP!</div>
+            <div class="text-xs text-rose-900">Hồ sơ ghi tiền sử: <strong>${escapeHtml(allergyTextForIngest)}</strong> — trùng khớp với thuốc: <strong>${escapeHtml(ingestAllergyHits.map((x) => x.med).join(', '))}</strong>.</div>
+          </div>
+        ` : '';
+
+        let html = wrongPatientBannerHtml + ingestAllergyBannerHtml;
         if (result.skippedDates.length > 0) {
           html += `
             <div class="flex flex-wrap items-center gap-1.5 text-slate-500">
@@ -10169,6 +11044,19 @@
               <div class="font-bold text-slate-800 mb-1">📋 Chẩn đoán phát hiện (${result.diagnosisHistory.length} mốc):</div>
               <div class="text-[11px]">${result.diagnosisHistory.map((d) => `${escapeHtml(d.dateLabel.slice(0, 5))}: <strong>${escapeHtml(d.full)}</strong>`).join(' → ')}</div>
             </div>
+          `;
+        }
+
+        // Cải tiến 4: Collapsible Dropped Lines Inspector (collapsed by default so mobile stays ultra-clean)
+        const droppedList = Array.isArray(result.droppedLines) ? result.droppedLines : [];
+        if (droppedList.length > 0) {
+          html += `
+            <details class="p-2.5 rounded-lg bg-slate-50/90 border border-slate-200 text-slate-600">
+              <summary class="text-[11px] font-bold text-slate-700 cursor-pointer select-none">🔍 Kiểm tra ${droppedList.length} dòng lâm sàng đã ẩn khi lọc (bấm để đối chiếu)</summary>
+              <ul class="mt-1.5 space-y-0.5 text-[11px] text-slate-600 list-disc pl-4 max-h-36 overflow-y-auto">
+                ${droppedList.slice(0, 40).map((dl) => `<li>${escapeHtml(dl)}</li>`).join('')}
+              </ul>
+            </details>
           `;
         }
 
@@ -10617,6 +11505,7 @@
         const val = btn.getAttribute('data-room-filter');
         if (val === 'ALL') {
           state.selectedRooms = [];
+          state.wardScope = 'all';
           state.filterDengueOnly = false;
         } else if (val === 'DENGUE') {
           state.filterDengueOnly = !state.filterDengueOnly;
@@ -10624,14 +11513,14 @@
           if (!Array.isArray(state.selectedRooms)) state.selectedRooms = [];
           if (state.selectedRooms.includes(val)) {
             state.selectedRooms = state.selectedRooms.filter((r) => r !== val);
+            if (state.selectedRooms.length === 0) state.wardScope = 'all';
           } else {
             state.selectedRooms = [...state.selectedRooms, val].sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+            state.wardScope = 'mine';
           }
         }
         saveMyRoomsFilter();
-        renderRoomFilters();
-        renderPatientList();
-        if (window.lucide) window.lucide.createIcons();
+        renderAll();
       });
 
       document.getElementById('btn-cycle-patient-sort').addEventListener('click', () => {
@@ -10668,14 +11557,253 @@
         if (window.lucide) window.lucide.createIcons();
       });
 
-      // Delegated events inside Patient Detail Pane
+      // Header Brand -> Return to Ward Dashboard
+      document.getElementById('btn-go-dashboard')?.addEventListener('click', () => {
+        state.selectedId = null;
+        state.mobileHomeTab = 'dashboard';
+        saveState();
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      // Mobile Bottom Nav (5 Thumb-Zone Controls)
+      document.getElementById('btn-mobile-tab-dashboard')?.addEventListener('click', () => {
+        state.selectedId = null;
+        state.mobileHomeTab = 'dashboard';
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      document.getElementById('btn-mobile-tab-list')?.addEventListener('click', () => {
+        state.selectedId = null;
+        state.mobileHomeTab = 'list';
+        renderAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+      document.getElementById('btn-mobile-add-patient')?.addEventListener('click', () => {
+        openPatientModal(null);
+      });
+      document.getElementById('btn-mobile-open-shift')?.addEventListener('click', () => {
+        document.getElementById('btn-open-shift-modal')?.click();
+      });
+      document.getElementById('btn-mobile-open-appendices')?.addEventListener('click', () => {
+        document.getElementById('btn-open-appendices')?.click();
+      });
+
+      // Keyboard Shortcuts: '/' focus search, 'Esc' close modal or return to Dashboard
+      document.addEventListener('keydown', (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName || '').toLowerCase();
+        const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (document.activeElement && document.activeElement.isContentEditable);
+        if (e.key === '/' && !isTyping) {
+          const sInp = document.getElementById('search-input');
+          if (sInp) {
+            e.preventDefault();
+            sInp.focus();
+            sInp.select();
+          }
+          return;
+        }
+        if (e.key === 'Escape') {
+          const openModal = document.querySelector('.fixed.inset-0:not(.hidden)');
+          if (openModal && openModal.id !== 'access-gate-modal') {
+            const closeBtn = openModal.querySelector('[id^="btn-close-"]');
+            if (closeBtn) closeBtn.click();
+            return;
+          }
+          if (!openModal && state.selectedId) {
+            state.selectedId = null;
+            state.mobileHomeTab = 'dashboard';
+            saveState();
+            renderAll();
+          }
+        }
+      });
+
+      // Inline Shift Todo submit helper (Enter key + button click inside Dashboard Zone 3)
+      const addDashShiftTodo = () => {
+        const inp = document.getElementById('dash-shift-todo-input');
+        if (!inp) return;
+        const text = inp.value.trim();
+        if (!text) return;
+        state.shiftNotebook = state.shiftNotebook || { note: '', todos: [], updatedAt: 0, updatedBy: '' };
+        state.shiftNotebook.todos = Array.isArray(state.shiftNotebook.todos) ? state.shiftNotebook.todos : [];
+        state.shiftNotebook.todos.unshift({ id: `st-${Date.now()}`, text, done: false, createdAt: Date.now() });
+        inp.value = '';
+        saveState(false, SHIFT_NOTE_RECORD_ID);
+        if (syncConfig.url && syncConfig.autoSync && syncConfig.accessKey) {
+          pushToCloud(true);
+        }
+        updateShiftHeaderBadge();
+        renderAll();
+      };
+
+      document.getElementById('patient-detail-pane').addEventListener('keydown', (e) => {
+        if (e.target && e.target.id === 'dash-shift-todo-input' && e.key === 'Enter') {
+          e.preventDefault();
+          addDashShiftTodo();
+        }
+      });
+
+      document.getElementById('patient-detail-pane').addEventListener('change', (e) => {
+        const shiftChk = e.target.closest('[data-dash-toggle-shift-todo]');
+        if (!shiftChk) return;
+        const tid = shiftChk.getAttribute('data-dash-toggle-shift-todo');
+        const item = ((state.shiftNotebook && state.shiftNotebook.todos) || []).find((t) => t.id === tid);
+        if (item) {
+          item.done = shiftChk.checked;
+          saveState(false, SHIFT_NOTE_RECORD_ID);
+          if (syncConfig.url && syncConfig.autoSync && syncConfig.accessKey) {
+            pushToCloud(true);
+          }
+          updateShiftHeaderBadge();
+          renderAll();
+          showToast('Đã cập nhật đầu việc Sổ trực!', 'info');
+        }
+      });
+
+      // Delegated events inside Patient Detail Pane (including Ward Dashboard)
       document.getElementById('patient-detail-pane').addEventListener('click', (e) => {
+        if (e.target.closest('#btn-dash-add-shift-todo')) {
+          addDashShiftTodo();
+          return;
+        }
+        const dashScopeBtn = e.target.closest('[data-dash-scope]');
+        if (dashScopeBtn) {
+          const nextScope = dashScopeBtn.getAttribute('data-dash-scope') === 'mine' ? 'mine' : 'all';
+          state.wardScope = nextScope;
+          renderAll();
+          return;
+        }
+        const dashTableTabBtn = e.target.closest('[data-dash-table-tab]');
+        if (dashTableTabBtn) {
+          state.dashTableTab = dashTableTabBtn.getAttribute('data-dash-table-tab') || 'priority';
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+        const dashMobTabBtn = e.target.closest('[data-dash-mobile-tab]');
+        if (dashMobTabBtn) {
+          state.mobileActionTab = dashMobTabBtn.getAttribute('data-dash-mobile-tab') || 'priority';
+          renderPatientDetail();
+          if (window.lucide) window.lucide.createIcons();
+          return;
+        }
+        const dashIngestPt = e.target.closest('[data-dash-ingest-patient]');
+        if (dashIngestPt) {
+          const ptId = dashIngestPt.getAttribute('data-dash-ingest-patient');
+          if (ptId && state.patients.some((x) => x.id === ptId)) {
+            state.selectedId = ptId;
+            saveState();
+            renderAll();
+            openIngestModal();
+          }
+          return;
+        }
+        if (e.target.closest('[data-dash-action="export-sxh"]')) {
+          document.getElementById('btn-open-sxh-export')?.click();
+          return;
+        }
+        if (e.target.closest('[data-dash-action="open-shift"]')) {
+          document.getElementById('btn-open-shift-modal')?.click();
+          return;
+        }
+        const dashAdd = e.target.closest('[data-dash-action="add-patient"]');
+        if (dashAdd) {
+          openPatientModal(null);
+          return;
+        }
+
+        const dashDoneBtn = e.target.closest('[data-dash-done-handoff-patient]');
+        if (dashDoneBtn) {
+          const ptId = dashDoneBtn.getAttribute('data-dash-done-handoff-patient');
+          const noteId = dashDoneBtn.getAttribute('data-dash-done-handoff-id');
+          const pt = state.patients.find((x) => x.id === ptId);
+          if (pt) {
+            if (Array.isArray(pt.handoffNotes) && pt.handoffNotes.length > 0) {
+              pt.handoffNotes = pt.handoffNotes.filter((n) => n.id !== noteId);
+            }
+            if (noteId === 'legacy-hn' || !pt.handoffNotes || pt.handoffNotes.length === 0) {
+              pt.handoffNote = '';
+              pt.handoffAt = null;
+            } else {
+              pt.handoffNote = pt.handoffNotes.map((n) => n.text).join(' · ');
+              pt.handoffAt = pt.handoffNotes[pt.handoffNotes.length - 1].at || Date.now();
+            }
+            pt.updatedAt = Date.now();
+            saveState(false, pt.id);
+            if (syncConfig.url && syncConfig.autoSync && syncConfig.accessKey) {
+              pushToCloud(true);
+            }
+            renderAll();
+            showToast('Đã đánh dấu xong ghi chú bàn giao!', 'info');
+          }
+          return;
+        }
+
+        const dashOpenPt = e.target.closest('[data-dash-open-patient]');
+        if (dashOpenPt) {
+          const ptId = dashOpenPt.getAttribute('data-dash-open-patient');
+          if (ptId && state.patients.some((x) => x.id === ptId)) {
+            state.selectedId = ptId;
+            state.selectedLabDates = [];
+            state.selectedTimelineDates = [];
+            state.labDeleteMode = false;
+            state.timelineDeleteMode = false;
+            state.editingAllergyId = null;
+            saveState();
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          return;
+        }
+
+        const dashFilterBtn = e.target.closest('[data-dash-filter]');
+        if (dashFilterBtn) {
+          const fVal = dashFilterBtn.getAttribute('data-dash-filter') || 'all';
+          state.selectedRooms = [];
+          state.searchQuery = '';
+          const searchInput = document.getElementById('search-input');
+          if (searchInput) searchInput.value = '';
+          state.clinicalAlertFilter = fVal;
+          state.mobileHomeTab = 'list';
+          saveState();
+          renderAll();
+          if (window.innerWidth < 1024) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          return;
+        }
+
+        const dashRoomBtn = e.target.closest('[data-dash-jump-room]');
+        if (dashRoomBtn) {
+          const rm = dashRoomBtn.getAttribute('data-dash-jump-room');
+          if (rm) {
+            if (state.wardScope === 'mine' && state.selectedRooms.length === 1 && state.selectedRooms[0] === rm) {
+              state.selectedRooms = [];
+              state.wardScope = 'all';
+            } else {
+              state.selectedRooms = [rm];
+              state.wardScope = 'mine';
+            }
+          }
+          state.clinicalAlertFilter = 'all';
+          state.mobileHomeTab = 'list';
+          saveMyRoomsFilter();
+          saveState();
+          renderAll();
+          if (window.innerWidth < 1024) {
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
+          return;
+        }
+
         const patient = state.patients.find((p) => p.id === state.selectedId);
         if (!patient) return;
 
         if (e.target.closest('#btn-mobile-back')) {
-          document.getElementById('patient-sidebar').classList.remove('hidden');
-          document.getElementById('patient-detail-pane').classList.add('hidden');
+          state.selectedId = null;
+          state.mobileHomeTab = 'list';
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
           return;
         }
 
@@ -10900,11 +12028,24 @@
           return;
         }
 
-        if (e.target.closest('#btn-clear-handoff-note')) {
-          patient.handoffNote = '';
-          patient.handoffBy = (syncConfig.doctorName || '').trim();
-          patient.handoffAt = null;
-          if (state.handoffOpenMap) delete state.handoffOpenMap[patient.id];
+        const syncHandoffSummaryFields = (pt) => {
+          const list = Array.isArray(pt.handoffNotes) ? pt.handoffNotes : [];
+          pt.handoffNote = list.map((x) => x.text).filter(Boolean).join(' • ');
+          const last = list[list.length - 1];
+          pt.handoffBy = last ? (last.by || '') : '';
+          pt.handoffAt = last ? (last.at || null) : null;
+        };
+
+        const delHandoffBtn = e.target.closest('[data-delete-handoff-id]');
+        if (delHandoffBtn) {
+          const delId = delHandoffBtn.getAttribute('data-delete-handoff-id');
+          if (!Array.isArray(patient.handoffNotes)) {
+            patient.handoffNotes = (patient.handoffNote && patient.handoffNote.trim())
+              ? [{ id: 'legacy-hn', text: patient.handoffNote.trim(), by: patient.handoffBy || '', at: patient.handoffAt || null }]
+              : [];
+          }
+          patient.handoffNotes = patient.handoffNotes.filter((x) => x.id !== delId);
+          syncHandoffSummaryFields(patient);
           saveState(false, patient.id);
           if (!IS_TEST_ENV && syncConfig.url && syncConfig.accessKey) {
             clearTimeout(autoSyncTimer);
@@ -10913,7 +12054,7 @@
           renderPatientList();
           renderPatientDetail();
           if (window.lucide) window.lucide.createIcons();
-          showToast('Đã đánh dấu xong & xóa ghi chú bàn giao', 'info');
+          showToast('Đã đánh dấu xong ghi chú bàn giao', 'info');
           return;
         }
 
@@ -10921,13 +12062,27 @@
           const ta = document.getElementById('input-handoff-note');
           if (ta) {
             const val = ta.value.trim();
-            patient.handoffNote = val;
-            patient.handoffBy = (syncConfig.doctorName || '').trim();
-            patient.handoffAt = val ? Date.now() : null;
-            // Collapse into 1 compact button after saving
+            if (!val) {
+              if (state.handoffOpenMap) delete state.handoffOpenMap[patient.id];
+              renderPatientDetail();
+              return;
+            }
+            if (!Array.isArray(patient.handoffNotes)) {
+              patient.handoffNotes = (patient.handoffNote && patient.handoffNote.trim())
+                ? [{ id: 'legacy-hn', text: patient.handoffNote.trim(), by: patient.handoffBy || '', at: patient.handoffAt || null }]
+                : [];
+            }
+            patient.handoffNotes.push({
+              id: `hn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              text: val,
+              by: (syncConfig.doctorName || '').trim(),
+              at: Date.now()
+            });
+            syncHandoffSummaryFields(patient);
+            // Collapse into compact pill buttons after saving
             if (state.handoffOpenMap) delete state.handoffOpenMap[patient.id];
             saveState(false, patient.id);
-            // Push immediately to Cloud so PC <-> phone stay in sync without waiting 1s debounce
+            // Push immediately to Cloud so PC <-> phone stay in sync
             if (!IS_TEST_ENV && syncConfig.url && syncConfig.accessKey) {
               clearTimeout(autoSyncTimer);
               pushToCloud(true);
@@ -10935,7 +12090,7 @@
             renderPatientList();
             renderPatientDetail();
             if (window.lucide) window.lucide.createIcons();
-            showToast(val ? 'Đã lưu & đồng bộ ghi chú bàn giao!' : 'Đã xóa ghi chú bàn giao', val ? 'success' : 'info');
+            showToast('Đã thêm & đồng bộ ghi chú bàn giao!', 'success');
           }
           return;
         }
@@ -11833,6 +12988,12 @@
       const alertFilterBarEl = document.getElementById('clinical-alert-filter-bar');
       if (alertFilterBarEl) {
         alertFilterBarEl.addEventListener('click', (e) => {
+          const scopeBtn = e.target.closest('[data-toggle-scope-mobile]');
+          if (scopeBtn) {
+            state.wardScope = state.wardScope === 'mine' ? 'all' : 'mine';
+            renderAll();
+            return;
+          }
           const btn = e.target.closest('[data-alert-filter]');
           if (!btn) return;
           const val = btn.getAttribute('data-alert-filter') || 'all';
@@ -11853,7 +13014,7 @@
       function getAsthmaHelperMeta(patient) {
         if (!patient) return { show: false, isAsthmaMatch: false, ageMonths: null };
         const ageMonths = getPatientAgeMonths(patient);
-        const text = `${patient.diagnosis || ''} ${patient.allergyNote || ''} ${patient.chiefComplaint || ''}`;
+        const text = `${patient.diagnosis || ''} ${patient.allergy || patient.allergyNote || ''} ${patient.chiefComplaint || ''}`;
         const isAsthmaMatch = /(?:^|[\s,;(\/-])(hen|suyễn|khò\s*khè|wheez|co\s*thắt\s*phế\s*quản|viêm\s*tiểu\s*phế\s*quản|vtpq)/i.test(text);
         const show = isAsthmaMatch || (ageMonths !== null && ageMonths <= 72);
         return { show, isAsthmaMatch, ageMonths };
@@ -11889,7 +13050,7 @@
           weight: String(patient.weight || '').trim(),
           room: String(patient.room || '').trim(),
           diagnosis: String(patient.diagnosis || '').trim(),
-          allergyNote: String(patient.allergyNote || '').trim(),
+          allergyNote: String(patient.allergy || patient.allergyNote || '').trim(),
           doctorName: (syncConfig && syncConfig.doctorName) ? String(syncConfig.doctorName).trim() : '',
           ts: Date.now()
         };
@@ -11960,7 +13121,7 @@
 
         // Group 2: Antibiotics
         const abxCardsHtml = pediatricAbxList.map((drug, idx) => {
-          const conflict = findAllergyConflict(patient.allergyNote, drug.allergyKeywords);
+          const conflict = findAllergyConflict(patient.allergy || patient.allergyNote, drug.allergyKeywords);
           const minDay = activeW > 0 ? Math.min(drug.maxDailyMg || 99999, Math.round(activeW * drug.minMgKgDay)) : 0;
           const maxDay = activeW > 0 ? Math.min(drug.maxDailyMg || 99999, Math.round(activeW * drug.maxMgKgDay)) : 0;
           const div = Math.max(1, parseInt(drug.defaultDiv, 10) || 1);
@@ -12380,7 +13541,10 @@
         }
         if (result && result.ok) {
           if (authInput) authInput.value = '';
+          state.selectedId = null;
+          state.mobileHomeTab = 'dashboard';
           hideLockScreen();
+          renderAll();
           showToast('Mở khóa thành công!');
         } else if (result && result.error === 'NETWORK') {
           syncConfig.accessKey = '';
@@ -12448,10 +13612,10 @@
             dischargeChecks: [],
             diagnosisHistory: [],
             vitalsLog: [
-              { ts: now - 3600000 * 30, dateKey: d1, timeStr: '08:00', temp: 39.1, pulse: 118, rr: 24 },
-              { ts: now - 3600000 * 22, dateKey: d1, timeStr: '16:00', temp: 38.6, pulse: 112, rr: 24 },
-              { ts: now - 3600000 * 14, dateKey: d0, timeStr: '00:00', temp: 37.8, pulse: 104, rr: 22 },
-              { ts: now - 3600000 * 6, dateKey: d0, timeStr: '08:00', temp: 37.2, pulse: 96, rr: 22 }
+              { ts: now - 3600000 * 30, dateKey: d1, time: '08:00', temp: 39.1, hr: 118, rr: 24 },
+              { ts: now - 3600000 * 22, dateKey: d1, time: '16:00', temp: 38.6, hr: 112, rr: 24 },
+              { ts: now - 3600000 * 14, dateKey: d0, time: '00:00', temp: 37.8, hr: 104, rr: 22 },
+              { ts: now - 3600000 * 6, dateKey: d0, time: '08:00', temp: 37.2, hr: 96, rr: 22 }
             ],
             days: [
               {
@@ -12495,11 +13659,11 @@
             feverOnsetExactTime: '09:00',
             diagnosisHistory: [],
             vitalsLog: [
-              { ts: now - 3600000 * 44, dateKey: d2, timeStr: '10:00', temp: 38.9, pulse: 132, rr: 42 },
-              { ts: now - 3600000 * 36, dateKey: d2, timeStr: '18:00', temp: 38.4, pulse: 126, rr: 40 },
-              { ts: now - 3600000 * 28, dateKey: d1, timeStr: '08:00', temp: 37.9, pulse: 118, rr: 36 },
-              { ts: now - 3600000 * 18, dateKey: d1, timeStr: '18:00', temp: 37.3, pulse: 110, rr: 34 },
-              { ts: now - 3600000 * 6, dateKey: d0, timeStr: '08:00', temp: 37.0, pulse: 102, rr: 30 }
+              { ts: now - 3600000 * 44, dateKey: d2, time: '10:00', temp: 38.9, hr: 132, rr: 42 },
+              { ts: now - 3600000 * 36, dateKey: d2, time: '18:00', temp: 38.4, hr: 126, rr: 40 },
+              { ts: now - 3600000 * 28, dateKey: d1, time: '08:00', temp: 37.9, hr: 118, rr: 36 },
+              { ts: now - 3600000 * 18, dateKey: d1, time: '18:00', temp: 37.3, hr: 110, rr: 34 },
+              { ts: now - 3600000 * 6, dateKey: d0, time: '08:00', temp: 37.0, hr: 102, rr: 30 }
             ],
             days: [
               {
@@ -12540,8 +13704,8 @@
             feverOnset: '',
             diagnosisHistory: [],
             vitalsLog: [
-              { ts: now - 3600000 * 10, dateKey: d0, timeStr: '04:00', temp: 37.2, pulse: 138, rr: 48 },
-              { ts: now - 3600000 * 4, dateKey: d0, timeStr: '10:00', temp: 37.1, pulse: 132, rr: 44 }
+              { ts: now - 3600000 * 10, dateKey: d0, time: '04:00', temp: 37.2, hr: 138, rr: 48 },
+              { ts: now - 3600000 * 4, dateKey: d0, time: '10:00', temp: 37.1, hr: 132, rr: 44 }
             ],
             days: [
               {
@@ -12564,6 +13728,11 @@
           if (banner) banner.classList.remove('hidden');
           const topHeader = document.querySelector('header');
           if (topHeader) topHeader.style.top = '36px';
+          const mainEl = document.querySelector('main');
+          if (mainEl) {
+            mainEl.classList.remove('lg:h-[calc(100vh-56px)]');
+            mainEl.classList.add('lg:h-[calc(100vh-92px)]');
+          }
           if (toggleBtn) {
             toggleBtn.textContent = 'Quay lại Môi trường Thật';
             toggleBtn.className = 'shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-800 text-white hover:bg-slate-900 shadow-xs transition';
@@ -12963,7 +14132,7 @@
             <div class="p-3 rounded-lg border border-rose-200 bg-white space-y-2 text-[11px] print-avoid-break">
               <div class="font-bold text-xs text-rose-800 border-b border-rose-100 pb-1 flex flex-wrap items-center justify-between gap-1">
                 <span>🦟 Theo dõi Sốt xuất huyết Dengue (QĐ 3848/QĐ-BYT)</span>
-                ${feverTimeline ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-bold text-[10px]">Ngày bệnh N${feverTimeline.dayNum}${feverTimeline.phase ? ` · ${escapeHtml(feverTimeline.phase)}` : ''}</span>` : ''}
+                ${feverTimeline && feverTimeline.illnessDay ? `<span class="px-2 py-0.5 rounded bg-rose-100 text-rose-900 font-bold text-[10px]">Ngày bệnh N${feverTimeline.illnessDay}${feverTimeline.phase ? ` · ${escapeHtml(feverTimeline.phase)}` : ''}</span>` : ''}
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                 <div><span class="font-semibold text-slate-600">Hct nền:</span> ${!Number.isNaN(baseHct) && baseHct > 0 ? `<strong>${baseHct.toFixed(1)}%</strong> (Ngưỡng +20%: <strong>${hct20}%</strong>)` : 'Chưa nhập'}</div>
@@ -13086,7 +14255,16 @@
                 if (d.labs[k] !== null && d.labs[k] !== undefined && d.labs[k] !== '' && !allKeys.includes(k)) allKeys.push(k);
               });
             });
-            const labelMap = { wbc: 'WBC', neu: 'NEU%', lym: 'LYM%', hgb: 'Hgb', hct: 'Hct%', plt: 'PLT', crp: 'CRP', pct: 'PCT', ast: 'AST', alt: 'ALT', urea: 'Urea', crea: 'Creatinin', na: 'Na+', k: 'K+', cl: 'Cl-', glu: 'Glucose' };
+            const labelMap = {
+          wbc: 'WBC', neu: 'NEU%', lym: 'LYM%', hgb: 'Hgb', hct: 'Hct%', plt: 'PLT',
+          crp: 'CRP', pct: 'Procalcitonin',
+          ast: 'AST', alt: 'ALT', ggt: 'GGT', bili_t: 'Bili TP', bili_d: 'Bili TT', bili_i: 'Bili GT',
+          albumin: 'Albumin', protein_t: 'Protein TP', ure: 'Ure', urea: 'Urea', crea: 'Creatinin',
+          glu: 'Glucose máu', glu_cap: 'Đường máu MM', ca_t: 'Canxi TP', ca_i: 'Canxi ion', troponin_ths: 'Troponin Ths',
+          na: 'Na+', k: 'K+', cl: 'Cl-',
+          pt_pct: 'PT%', inr: 'INR', aptt: 'APTT', fib: 'Fibrinogen',
+          ph_bg: 'pH máu', pco2: 'pCO2', po2: 'pO2', hco3: 'HCO3-', be: 'BE', lactate: 'Lactate'
+        };
             const denseCls = labCols.length > 6 ? 'text-[9px]' : 'text-[11px]';
             const padCls = labCols.length > 6 ? 'px-1 py-0.5' : 'px-2 py-1';
             labHtml = `
@@ -13199,7 +14377,7 @@
           </div>
 
           <div class="space-y-1 text-xs">
-            <div><span class="font-semibold text-slate-500">Chẩn đoán:</span> <strong class="text-slate-900">${escapeHtml(patient.diagnosis || 'Chưa nhập')}</strong>${feverTimeline ? ` <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">SXH · Ngày bệnh N${feverTimeline.dayNum}</span>` : ''}</div>
+            <div><span class="font-semibold text-slate-500">Chẩn đoán:</span> <strong class="text-slate-900">${escapeHtml(patient.diagnosis || 'Chưa nhập')}</strong>${feverTimeline && feverTimeline.illnessDay ? ` <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 font-bold text-[10px]">SXH · Ngày bệnh N${feverTimeline.illnessDay}</span>` : ''}</div>
             ${patient.allergy ? `<div><span class="font-semibold text-rose-600">Dị ứng:</span> <span class="text-rose-800 font-semibold">${escapeHtml(patient.allergy)}</span></div>` : ''}
             ${feverLabel ? `<div><span class="font-semibold text-slate-500">Trạng thái sốt:</span> <strong>${escapeHtml(feverLabel)}</strong></div>` : ''}
             ${activeAbxHtml}
@@ -13465,7 +14643,7 @@
         if (warnCount > 0) return true;
         try {
           const autoW = getAutoDetectedWarningIds(p);
-          if (autoW && autoW.detected && autoW.detected.length > 0) return true;
+          if (autoW && autoW.detected && (autoW.detected.size > 0 || autoW.detected.length > 0)) return true;
         } catch (e) {}
         for (const d of (p.days || [])) {
           const samples = (d.labSamples && d.labSamples.length > 0) ? d.labSamples.map((s) => s.labs || {}) : [d.labs || {}];
